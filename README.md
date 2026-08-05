@@ -123,6 +123,9 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
   > - Since the app accesses Google Drive every time you view a document, loading may take some time.
   > - Due to frequent access to Google Drive, data retrieval may occasionally fail. If this happens, double-tap to return to the previous screen and try accessing it again.
   > - Google login may become unstable due to token refresh. If this happens, please close and restart the app on Glass, or relaunch this app from the Even app on your smartphone.
+- **Sort by Recent**:
+  - When enabled, the document list will be sorted by "Last Used Time" in descending order.
+  - The default setting is disabled (if disabled, the documents are sorted by name).
 - **Resume Reading Prompt**: 
   - When enabled, you will be asked whether to resume from your last reading position or start from the beginning each time you open a document.
   - On the PWA/smartphone, a standard confirmation dialog is displayed. On glasses, a custom dialog with Yes/No options (selectable by scrolling) is shown.
@@ -254,6 +257,7 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 - **2026/05/19**: Analyzed the character width in detail and fixed it. Fixed an issue related to line breaks in English.
 - **2026/05/23**: Added a feature that displays the name of the file being loaded in the background of the “Resume Reading Prompt” dialog. Added a feature to close the dialog with a double-tap.
 - **2026/05/31**: Added notes regarding token expiration to the README.
+- **2026/08/05**: Added an option to sort the document list by "Last Used Time" in descending order. The default setting is disabled (if disabled, the documents are sorted by name).
 
 ---
 
@@ -371,6 +375,9 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
   > - 本文を表示するたびにGoogleドライブにアクセスするため、表示に時間がかかる場合があります。
   > - Googleドライブへのアクセスを頻繁に行うため、データ取得に失敗することがあります。その際は、ダブルタップで前画面に戻って再度アクセスし直してください。
   > - トークンリフレッシュの影響でGoogleログインが不安定になることがあります。その際は、グラス上で一度アプリを終了して再起動するか、スマホのEvenアプリから本アプリを再度起動し直してください。
+- **Sort by Recent**:
+  - 有効にすると、ドキュメントリストの表示順が「最終使用日時」の降順になります。
+  - この設定はデフォルトで無効です（無効の場合はドキュメント名順）。
 - **Resume Reading Prompt**: 
   - 有効にすると、ドキュメントを開くたびに前回の既読位置から再開するか、最初から読むかを確認するダイアログが表示されます。
   - PWA/スマホではブラウザ標準の確認ダイアログが表示されます。グラス側では、上下スクロールでYes/Noを選択する独自ダイアログが表示されます。
@@ -510,6 +517,7 @@ npm run pack
 - **2026/05/19**: 文字幅の詳細解析と修正、英語の改行に関する問題を修正。
 - **2026/05/23**: 「Resume Reading Prompt」のダイアログ背景に読み込み中ファイル名を表示。ダブルタップでダイアログを閉じる機能を追加。
 - **2026/05/31**: READMEにトークン有効期限に関する注意書きを追加。
+- **2026/08/05**: ドキュメントリストの表示順を「最終使用日時」順にするオプションを追加。デフォルトはドキュメント名順。
 
 ---
 

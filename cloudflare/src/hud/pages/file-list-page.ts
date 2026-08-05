@@ -31,7 +31,8 @@ export class FileListPage extends BasePage {
 
   constructor(files: GoogleFile[], onFileSelected: (file: GoogleFile) => Promise<string>, initialFileId?: string, onRefreshFiles?: () => Promise<GoogleFile[]>) {
     super();
-    this.files = [...files].sort((a, b) => a.name.localeCompare(b.name));
+    const isSortByRecent = localStorage.getItem('g_sort_by_recent') === 'true';
+    this.files = isSortByRecent ? [...files] : [...files].sort((a, b) => a.name.localeCompare(b.name));
     this.onFileSelected = onFileSelected;
     this.onRefreshFiles = onRefreshFiles;
 
@@ -279,7 +280,8 @@ export class FileListPage extends BasePage {
       try {
         const oldId = this.files[this.selectedIndex]?.id;
         const newFiles = await this.onRefreshFiles();
-        this.files = [...newFiles].sort((a, b) => a.name.localeCompare(b.name));
+        const isSortByRecent = localStorage.getItem('g_sort_by_recent') === 'true';
+        this.files = isSortByRecent ? [...newFiles] : [...newFiles].sort((a, b) => a.name.localeCompare(b.name));
         if (oldId) {
           const idx = this.files.findIndex(f => f.id === oldId);
           this.selectedIndex = idx !== -1 ? idx : 0;

@@ -273,13 +273,13 @@ export class GoogleDriveService {
     }
   }
 
-  async listFiles(folderId: string) {
+  async listFiles(folderId: string, orderBy: string = "name") {
     let allFiles: any[] = [];
     let pageToken: string | null = null;
     const query = `'${folderId}' in parents and mimeType = 'application/vnd.google-apps.document' and trashed = false`;
 
     do {
-      const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,mimeType)&orderBy=name&pageSize=1000${pageToken ? `&pageToken=${pageToken}` : ""}`;
+      const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=nextPageToken,files(id,name,mimeType)&orderBy=${encodeURIComponent(orderBy)}&pageSize=1000${pageToken ? `&pageToken=${pageToken}` : ""}`;
       const res = await this._fetch(url);
       const data = await res.json();
 

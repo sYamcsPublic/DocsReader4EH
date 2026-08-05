@@ -52,6 +52,7 @@ function App() {
   const [isAutoEnabled, setIsAutoEnabled] = useState(localStorage.getItem('g_auto_enabled') === 'true');
   const [isCacheEnabled, setIsCacheEnabled] = useState(localStorage.getItem('g_cache_enabled') !== 'false');
   const [isResumeReadingEnabled, setIsResumeReadingEnabled] = useState(localStorage.getItem('g_resume_reading') === 'true');
+  const [isSortByRecent, setIsSortByRecent] = useState(localStorage.getItem('g_sort_by_recent') === 'true');
   const [isVerbatimMode, setIsVerbatimMode] = useState(localStorage.getItem('g_verbatim_mode') === 'true');
   const [showHelp, setShowHelp] = useState(false);
   const [helpContent, setHelpContent] = useState("");
@@ -156,7 +157,8 @@ function App() {
     localStorage.setItem('g_auto_allowed', isAutoAllowed.toString());
     localStorage.setItem('g_cache_enabled', isCacheEnabled.toString());
     localStorage.setItem('g_resume_reading', isResumeReadingEnabled.toString());
-  }, [clientId, clientSecret, folderId, isAutoAllowed, isCacheEnabled, isResumeReadingEnabled]);
+    localStorage.setItem('g_sort_by_recent', isSortByRecent.toString());
+  }, [clientId, clientSecret, folderId, isAutoAllowed, isCacheEnabled, isResumeReadingEnabled, isSortByRecent]);
 
   useEffect(() => {
     localStorage.setItem('g_auto_enabled', isAutoEnabled.toString());
@@ -346,8 +348,12 @@ function App() {
     }
     setIsLoading(true);
     try {
-      const fetchedFiles = await driveService.listFiles(folderId);
-      fetchedFiles.sort((a: any, b: any) => a.name.localeCompare(b.name));
+      const isSortRecent = localStorage.getItem('g_sort_by_recent') === 'true';
+      const orderBy = isSortRecent ? "recency desc" : "name";
+      const fetchedFiles = await driveService.listFiles(folderId, orderBy);
+      if (!isSortRecent) {
+        fetchedFiles.sort((a: any, b: any) => a.name.localeCompare(b.name));
+      }
       setCurrentFiles(fetchedFiles);
       setIsPhoneReaderOpen(true);
     } catch (err) {
@@ -387,7 +393,8 @@ function App() {
           lastFileId: localStorage.getItem('g_last_file_id'),
           lastPageType: localStorage.getItem('g_last_page_type'),
           scrollSpeed: localStorage.getItem('g_scroll_speed'),
-          folderId: folderId
+          folderId: folderId,
+          sortByRecent: localStorage.getItem('g_sort_by_recent')
         };
         await driveService.saveFile(DATE_FILE, localUpdated);
         await driveService.saveFile(DATA_FILE, JSON.stringify(syncData, null, "  "));
@@ -410,6 +417,9 @@ function App() {
             localStorage.setItem('g_folder_id', data.folderId);
             setFolderId(data.folderId);
           }
+          const remoteSortByRecent = data.sortByRecent === 'true';
+          localStorage.setItem('g_sort_by_recent', remoteSortByRecent.toString());
+          setIsSortByRecent(remoteSortByRecent);
           localStorage.setItem('g_last_updated', remoteUpdated);
           setStatus("Local updated!");
           setTimeout(() => window.location.reload(), 1000);
@@ -556,8 +566,12 @@ function App() {
         return;
       }
 
-      const fetchedFiles = await driveService.listFiles(folderId);
-      fetchedFiles.sort((a: any, b: any) => a.name.localeCompare(b.name));
+      const isSortRecent = localStorage.getItem('g_sort_by_recent') === 'true';
+      const orderBy = isSortRecent ? "recency desc" : "name";
+      const fetchedFiles = await driveService.listFiles(folderId, orderBy);
+      if (!isSortRecent) {
+        fetchedFiles.sort((a: any, b: any) => a.name.localeCompare(b.name));
+      }
       setCurrentFiles(fetchedFiles);
 
       const onFileSelected = async (file: any) => {
@@ -606,8 +620,12 @@ function App() {
       const lastPageType = localStorage.getItem('g_last_page_type') || 'list';
 
       const onRefreshFiles = async () => {
-        const fetchedFiles = await driveService.listFiles(folderId);
-        fetchedFiles.sort((a: any, b: any) => a.name.localeCompare(b.name));
+        const isSortRecent = localStorage.getItem('g_sort_by_recent') === 'true';
+        const orderBy = isSortRecent ? "recency desc" : "name";
+        const fetchedFiles = await driveService.listFiles(folderId, orderBy);
+        if (!isSortRecent) {
+          fetchedFiles.sort((a: any, b: any) => a.name.localeCompare(b.name));
+        }
         setCurrentFiles(fetchedFiles);
         return fetchedFiles;
       };
@@ -1080,6 +1098,41 @@ function App() {
                     )}
                   </div>
                   <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
+                    <label className="text-xs text-zinc-500 dark:text-zinc-500 uppercase tracking-widest font-bold mb-3 block mt-2">Sort by Recent</label>
+                    <div className="flex items-center justify-between p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
+                      <div className="space-y-0.5">
+                        <span className="text-sm font-bold">{isSortByRecent ? "Most Recently Used" : "File Name"}</span>
+                        <p className="text-[10px] text-zinc-500">Sort document list by most recently used.</p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const next = !isSortByRecent;
+                          setIsSortByRecent(next);
+                          localStorage.setItem('g_sort_by_recent', next.toString());
+                        }}
+                        className={cn(
+                          "w-12 h-6 rounded-full transition-all relative flex items-center px-1",
+                          isSortByRecent ? "bg-emerald-500" : "bg-zinc-300 dark:bg-zinc-700"
+                        )}
+                      >
+                        <div className={cn(
+                          "w-4 h-4 bg-white rounded-full transition-all shadow-sm",
+                          isSortByRecent ? "translate-x-6" : "translate-x-0"
+                        )} />
+                      </button>
+                    </div>
+                    {isSortByRecent && (
+                      <p className="text-[10px] text-emerald-500/80 mt-2 px-1 leading-relaxed">
+                        * Documents are sorted using Google Drive's recency timestamp (most recently used first).
+                      </p>
+                    )}
+                    {!isSortByRecent && (
+                      <p className="text-[10px] text-zinc-500/80 mt-2 px-1 leading-relaxed">
+                        * Documents are sorted alphabetically by file name.
+                      </p>
+                    )}
+                  </div>
+                  <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
                     <label className="text-xs text-zinc-500 dark:text-zinc-500 uppercase tracking-widest font-bold mb-3 block mt-2">Resume Reading Prompt</label>
                     <div className="flex items-center justify-between p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
                       <div className="space-y-0.5">
@@ -1291,8 +1344,12 @@ function App() {
             onUpdateProgress={() => setStatus("Updated Progress")}
             handleError={handleError}
             onRefreshFiles={async () => {
-              const fetchedFiles = await driveService.listFiles(folderId);
-              fetchedFiles.sort((a: any, b: any) => a.name.localeCompare(b.name));
+              const isSortRecent = localStorage.getItem('g_sort_by_recent') === 'true';
+              const orderBy = isSortRecent ? "recency desc" : "name";
+              const fetchedFiles = await driveService.listFiles(folderId, orderBy);
+              if (!isSortRecent) {
+                fetchedFiles.sort((a: any, b: any) => a.name.localeCompare(b.name));
+              }
               setCurrentFiles(fetchedFiles);
             }}
           />
