@@ -526,3 +526,14 @@ MIT License
 
 Developed by **sYamcs**
 
+---
+
+## Developer's Other Projects / 開発者のその他の公開プロジェクト
+
+Docs Reader for EvenHub is one of my personal development projects. You can find my other projects and developer tools here.
+
+Docs Reader for EvenHubは個人開発プロジェクトのひとつです。その他の公開プロジェクトや開発支援ツールについては、以下をご覧ください。
+
+- [sYamcs Portfolio](https://github.com/sYamcsPublic/Portfolio) — 個人開発プロジェクト・技術活動の一覧
+- [Pekemalu Works（BOOTH）](https://pekemalu.booth.pm/) — 開発支援ツール・デジタルコンテンツ
+
