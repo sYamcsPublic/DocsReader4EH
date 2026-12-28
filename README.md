@@ -182,12 +182,15 @@ The following steps are for Google Drive integration. To use Local Documents onl
 - This app handles only the information necessary for login. We do not collect or transmit personal information to external parties. (In other words, even if you contact us, we likely cannot provide personalized support as we cannot identify individual users.)
 - Local Documents, settings, reading positions, the document cache, and widget text are stored on your device (Even Hub SDK storage and/or browser storage) and are not sent to a developer server. The app connects to Google only when you use Google Drive integration.
 - GCP Client ID/Secret are obtained and managed by each user for Google Drive integration. They are not required for Local Documents.
+- The app loads the developer's ConsoleJS debug console script from `https://syamcspublic.github.io`. It is hidden by default and is used only for on-device troubleshooting. This domain is declared in the `network` permission whitelist in `evenhub/app.json`.
 - To sync read progress across various devices, two files (`DocsReader4EH.datetime.txt`, `DocsReader4EH.data.json`) will be created/updated in the root of your own Google Drive. Please allow these files to exist. Modify or delete them at your own risk.
 - Keep your GCP Client ID and Client Secret secure.
 
 ## 6. Developer Notes
 
 ### 6.1 Architecture
+All origins the WebView connects to (the hosted web app, Google APIs, Google Fonts, GitHub for in-app help, and `https://syamcspublic.github.io` for the ConsoleJS debug console) are declared in the `network` permission `whitelist` in `evenhub/app.json`. When copying to the public repository, replace the beta `workers.dev` origin in the whitelist with the public one as well. Adding a new external origin without declaring it can cause Even Hub review rejection. The in-app help always shows its source URL (`https://github.com/sYamcsPublic/DocsReader4EH/blob/main/README.md`), including when loading fails, so users can copy it and read the help in a browser when the help service is busy. The widget `defaultData` in `evenhub/public/widget/manifest.json` uses the same guidance text shown before any text has been read, so the store preview matches the actual widget; when copying to the public repository, also copy this manifest and replace the beta `workers.dev` endpoint in it with the public one.
+
 The `evenhub` package primarily handles redirection to the main application hosted on `cloudflare`. The core logic resides in the `cloudflare` directory.
 
 Settings, GCP credentials, reading positions, the document cache, and local documents are stored through a storage layer (`cloudflare/src/lib/storage.ts`). When running inside the Even app, values are also saved to the Even Hub SDK storage (`setLocalStorage`), which survives app restarts and updates; the browser `localStorage` copy is kept as a fallback and for standalone PWA use. On startup the two copies are reconciled, so existing settings are carried over automatically. Note that changes made in the standalone PWA are imported the next time the app is opened via the Even app, while changes made via the Even app do not automatically flow back to the standalone PWA (use the Google Drive sync for reading positions).
@@ -453,12 +456,15 @@ Deploy the Cloudflare PWA first, verify it with the currently published EvenHub 
 - ログインに必要な情報のみを扱っています。個人情報の収集や外部への送信は行っていません。（逆に言えばお問い合わせをいただいても、個人情報が特定できないため対応できない可能性が高いです。）
 - アプリ内ドキュメント、設定、既読位置、本文キャッシュ、ウィジェット用テキストは端末内（Even Hub SDK保存および／またはブラウザ保存）に置き、開発者サーバへ送信しません。Googleへ接続するのはGoogleドライブ連携を使う場合のみです。
 - GCP Client ID／SecretはGoogleドライブ連携用に利用者自身で取得・管理するもので、アプリ内ドキュメントだけなら不要です。
+- 本アプリは開発者のデバッグ用コンソールスクリプト（ConsoleJS）を `https://syamcspublic.github.io` から読み込みます。通常は非表示で、端末上での不具合調査にのみ使います。このドメインは `evenhub/app.json` の `network` 権限の whitelist に宣言しています。
 - デバイス間で既読状況を共有するため、ユーザー自身のGoogleドライブのマイドライブ直下に `DocsReader4EH.datetime.txt` および `DocsReader4EH.data.json` が作成・更新されます。これらのファイルの存在を許容してください。変更・削除は自己責任となります。
 - GCPのクライアントIDやクライアントシークレットは、漏洩しないようユーザ自身で厳重に管理してください。
 
 ## 6. 開発者向け情報
 
 ### 6.1 アプリ構成
+WebViewが接続する全origin（ホスト先Webアプリ、Google API、Google Fonts、アプリ内ヘルプ用のGitHub、ConsoleJSデバッグコンソール用の `https://syamcspublic.github.io`）は、`evenhub/app.json` の `network` 権限の `whitelist` に宣言しています。公開版リポジトリへコピーする際は、whitelist内のベータ用 `workers.dev` originも公開用へ置き換えてください。外部originを追加して宣言し忘れると、Even Hub審査でRejectされる場合があります。アプリ内ヘルプは、読み込みに失敗したときも含めて常に出典URL（`https://github.com/sYamcsPublic/DocsReader4EH/blob/main/README.md`）を表示します。混み合ってアプリ内で読めないときは、そのURLをコピーしてブラウザでヘルプを読めます。`evenhub/public/widget/manifest.json` のウィジェット `defaultData` には、本文未投入時に実際に表示される案内文と同じ文面を入れているため、ストアのプレビューと実表示が一致します。公開版リポジトリへコピーする際は、このmanifestもコピーし、中のベータ用 `workers.dev` endpointを公開用へ置き換えてください。
+
 `evenhub` フォルダの内容はCloudflareへのリダイレクトを主な役割としています。アプリ本体のロジックは `cloudflare` フォルダに集約されています。
 
 設定・GCP情報・既読位置・本文キャッシュ・アプリ内ドキュメントは保存層（`cloudflare/src/lib/storage.ts`）を通して保存されます。Evenアプリ内で開いた場合は、アプリの再起動やアップデートでも残るEven Hub SDK保存（`setLocalStorage`）へも保存し、ブラウザの `localStorage` 側はフォールバックと単体PWA用に残します。起動時に両者を照合するため、既存の設定は自動で引き継がれます。なお、単体PWAで変更した設定は次にEvenアプリ経由で開いたときに取り込まれますが、Evenアプリ経由で変更した設定が単体PWAへ自動で戻ることはありません（既読位置はGoogle Drive同期を利用してください）。

@@ -54,9 +54,9 @@
   },
   "defaultData": {
     "config": {
-      "cardText": "Open Docs Reader and read a document to show it here. / Docs Readerで文書を読むと、ここに表示されます。",
-      "expanded1": "Open Docs Reader and read a document to show it here. / Docs Readerで文書を読むと、ここに表示されます。",
-      "expanded2": "",
+      "cardText": "\nThe last text shown on your glasses will appear here. No text yet.\n\nここには最後にグラスに表示したテキストを表示します。現在は表示するテキストがありません。",
+      "expanded1": "\nThe last text shown on your glasses will appear here.\nNo text yet.",
+      "expanded2": "\nここには最後にグラスに表示したテキストを表示します。\n現在は表示するテキストがありません。",
       "expanded3": ""
     },
     "response": {}

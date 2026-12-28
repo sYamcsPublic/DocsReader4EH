@@ -85,6 +85,8 @@ function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [helpContent, setHelpContent] = useState("");
   const [isHelpLoading, setIsHelpLoading] = useState(false);
+  // 取得失敗時はtrueにして、次回ヘルプを開いたときに再試行できるようにする
+  const [helpLoadFailed, setHelpLoadFailed] = useState(false);
 
   // State for copy feedback
   const [isTokenCopied, setIsTokenCopied] = useState(false);
@@ -300,16 +302,46 @@ function App() {
 
   const openHelp = async () => {
     setShowHelp(true);
-    if (helpContent) return;
+    if (isHelpLoading) return;
+    if (helpContent && !helpLoadFailed) return;
     setIsHelpLoading(true);
+    // 出典URLは成功時・変換失敗時・取得失敗時のすべてで表示する。
+    // アプリ内で読めない人がURLをコピーしてブラウザで見に行けるようにするため。
+    const helpSourcePrefix = `
+        <div class="text-[10px] text-zinc-500 dark:text-zinc-500 mb-6 p-3 bg-zinc-100 dark:bg-zinc-900/50 rounded-xl border border-zinc-200 dark:border-zinc-800">
+          <p>This content is being displayed from <span class="break-all font-mono opacity-80">https://github.com/sYamcsPublic/DocsReader4EH/blob/main/README.md</span>.</p>
+          <p class="mt-1">ここでは <span class="break-all font-mono opacity-80">https://github.com/sYamcsPublic/DocsReader4EH/blob/main/README.md</span> の内容を表示しています。</p>
+        </div>
+      `;
     try {
-      const readmeText = await (await fetch("https://raw.githubusercontent.com/sYamcsPublic/DocsReader4EH/refs/heads/main/README.md")).text();
-      const response = await fetch("https://api.github.com/markdown", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: readmeText })
-      });
-      let html = await response.text();
+      const readmeResponse = await fetch("https://raw.githubusercontent.com/sYamcsPublic/DocsReader4EH/refs/heads/main/README.md");
+      if (!readmeResponse.ok) {
+        throw new Error(`README fetch failed: ${readmeResponse.status}`);
+      }
+      const readmeText = await readmeResponse.text();
+      let html: string;
+      try {
+        // 認証なしのGitHub APIはIP単位のレート制限や一時的な503で失敗することがある。
+        // その場合はエラー文を表示せず、README本文をプレーンテキストで表示する。
+        const response = await fetch("https://api.github.com/markdown", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: readmeText })
+        });
+        if (!response.ok) {
+          throw new Error(`Markdown rendering failed: ${response.status}`);
+        }
+        html = await response.text();
+      } catch (renderErr) {
+        console.log(`[App.tsx] help markdown rendering failed, showing plain text: ${renderErr}`);
+        const note = document.createElement('p');
+        note.className = 'text-sm text-zinc-500 dark:text-zinc-400 mb-4';
+        note.textContent = "Markdown rendering is temporarily unavailable (the help service may be busy), so the README is shown as plain text below. You can also copy the URL above and open it in your browser to read the help there. / Markdown変換が一時的に利用できないため（混み合っているかもしれません）、READMEをプレーンテキストで表示しています。上のURLをコピーしてブラウザで開くと、そちらでヘルプを読むこともできます。";
+        const pre = document.createElement('pre');
+        pre.className = 'whitespace-pre-wrap break-words text-sm';
+        pre.textContent = readmeText;
+        html = note.outerHTML + pre.outerHTML;
+      }
       // Strip external links and keep only their text (with some basic styling)
       const parser = new DOMParser();
       const doc = parser.parseFromString(html, 'text/html');
@@ -323,15 +355,14 @@ function App() {
           a.replaceWith(span);
         }
       });
-      const prefix = `
-        <div class="text-[10px] text-zinc-500 dark:text-zinc-500 mb-6 p-3 bg-zinc-100 dark:bg-zinc-900/50 rounded-xl border border-zinc-200 dark:border-zinc-800">
-          <p>This content is being displayed from <span class="break-all font-mono opacity-80">https://github.com/sYamcsPublic/DocsReader4EH/blob/main/README.md</span>.</p>
-          <p class="mt-1">ここでは <span class="break-all font-mono opacity-80">https://github.com/sYamcsPublic/DocsReader4EH/blob/main/README.md</span> の内容を表示しています。</p>
-        </div>
-      `;
-      setHelpContent(prefix + doc.body.innerHTML);
+      setHelpContent(helpSourcePrefix + doc.body.innerHTML);
+      setHelpLoadFailed(false);
     } catch (err) {
-      setHelpContent("<p>Failed to load help content. Please check your internet connection.</p>");
+      console.log(`[App.tsx] help load failed: ${err}`);
+      // 取得失敗時も出典URLを残す。混み合っているときこそ、URLをコピーして
+      // ブラウザで直接読めるようにするため。
+      setHelpContent(helpSourcePrefix + "<p>Failed to load help content. The help service may be busy right now. Please copy the URL above and open it in your browser to read the help there, or close and reopen this help later to try again. / ヘルプを読み込めませんでした。今は混み合っているかもしれません。上のURLをコピーしてブラウザで開くと、そちらでヘルプを読めます。時間をおいて、ヘルプを閉じて開き直すと再試行もできます。</p>");
+      setHelpLoadFailed(true);
     } finally {
       setIsHelpLoading(false);
     }
