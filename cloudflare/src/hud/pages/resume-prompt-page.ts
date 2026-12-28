@@ -5,6 +5,7 @@ import {
 import { BasePage, type PageRenderResult } from "../page-manager";
 import { LoadingPage } from "./loading-page";
 import { ReaderPage } from "./reader-page";
+import { storageSet } from "../../lib/storage";
 
 export interface GoogleFileForPrompt {
   id: string;
@@ -134,7 +135,7 @@ export class ResumePromptPage extends BasePage {
 
     try {
       const content = await this.onFileSelected(file);
-      localStorage.setItem('g_last_page_type', 'reader');
+      storageSet('g_last_page_type', 'reader');
 
       const readerPage = new ReaderPage(
         this.files,
@@ -155,14 +156,14 @@ export class ResumePromptPage extends BasePage {
       await this.navigate(readerPage);
     } catch (err) {
       console.error("Failed to load file from resume prompt", err);
-      localStorage.setItem('g_last_page_type', 'list');
+      storageSet('g_last_page_type', 'list');
       await this.navigate(this.listPage);
     }
   }
 
   async onDoubleClick() {
     // Double-tap returns to file list
-    localStorage.setItem('g_last_page_type', 'list');
+    storageSet('g_last_page_type', 'list');
     await this.navigate(this.listPage);
     await new Promise(resolve => setTimeout(resolve, 800));
     await this.navigate(this.listPage);

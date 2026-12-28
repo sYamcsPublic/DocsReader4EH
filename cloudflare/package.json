@@ -10,7 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@evenrealities/even_hub_sdk": "^0.0.9",
+    "@evenrealities/even_hub_sdk": "^0.0.16",
     "@tailwindcss/vite": "^4.2.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.4.7",
@@ -23,7 +23,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.1",
     "@evenrealities/evenhub-cli": "^0.1.11",
-    "@evenrealities/evenhub-simulator": "^0.6.2",
+    "@evenrealities/evenhub-simulator": "^0.9.5",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",

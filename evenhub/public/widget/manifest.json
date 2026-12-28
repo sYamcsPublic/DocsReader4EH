@@ -1,0 +1,68 @@
+{
+  "bindings": {
+    "cardText": {
+      "from": "config.cardText"
+    },
+    "expanded1": {
+      "from": "config.expanded1"
+    },
+    "expanded2": {
+      "from": "config.expanded2"
+    },
+    "expanded3": {
+      "from": "config.expanded3"
+    }
+  },
+  "config": {
+    "cardText": {
+      "required": false,
+      "source": {
+        "localStorage": "g_widget_card_text"
+      },
+      "type": "string"
+    },
+    "expanded1": {
+      "required": false,
+      "source": {
+        "localStorage": "g_widget_expanded_1"
+      },
+      "type": "string"
+    },
+    "expanded2": {
+      "required": false,
+      "source": {
+        "localStorage": "g_widget_expanded_2"
+      },
+      "type": "string"
+    },
+    "expanded3": {
+      "required": false,
+      "source": {
+        "localStorage": "g_widget_expanded_3"
+      },
+      "type": "string"
+    }
+  },
+  "data": {
+    "endpoint": "https://docsreader4eh.syamcspublic.workers.dev/widget-empty.json",
+    "interval": 60,
+    "request": {
+      "method": "GET",
+      "url": "https://docsreader4eh.syamcspublic.workers.dev/widget-empty.json"
+    },
+    "responseMap": {}
+  },
+  "defaultData": {
+    "config": {
+      "cardText": "Open Docs Reader and read a document to show it here. / Docs Readerで文書を読むと、ここに表示されます。",
+      "expanded1": "Open Docs Reader and read a document to show it here. / Docs Readerで文書を読むと、ここに表示されます。",
+      "expanded2": "",
+      "expanded3": ""
+    },
+    "response": {}
+  },
+  "interval": {
+    "seconds": 60
+  },
+  "layout": "layout.json"
+}

@@ -1,4 +1,6 @@
 import {
+  MenuContainerProperty,
+  MenuItemProperty,
   TextContainerProperty,
   TextContainerUpgrade,
 } from "@evenrealities/even_hub_sdk";
@@ -6,6 +8,9 @@ import { BasePage, type PageRenderResult, GlassViewMode } from "../page-manager"
 import { ReaderPage } from "./reader-page";
 import { LoadingPage } from "./loading-page";
 import { ResumePromptPage } from "./resume-prompt-page";
+import { SourceMenuPage } from "./source-menu-page";
+import { storageGet, storageSet } from "../../lib/storage";
+import type { DocSource } from "../../lib/local-docs";
 
 export interface GoogleFile {
   id: string;
@@ -13,10 +18,23 @@ export interface GoogleFile {
   type?: string;
 }
 
+export interface FileListPageOptions {
+  source?: DocSource;
+  /** 長押しメニューからの表示対象切替。切替できたら true。 */
+  onToggleSource?: () => Promise<boolean>;
+  /** メニューからの並び順切替。PWA側設定も連動させる。 */
+  onToggleSort?: () => Promise<void>;
+}
+
 export class FileListPage extends BasePage {
   private files: GoogleFile[];
+  /** 取得順（クラウドはrecency順／名前順の取得結果）を保持し、再ソートに使う */
+  private baseFiles: GoogleFile[];
   private onFileSelected: (file: GoogleFile) => Promise<string>;
   private onRefreshFiles?: () => Promise<GoogleFile[]>;
+  private onToggleSource?: () => Promise<boolean>;
+  private onToggleSort?: () => Promise<void>;
+  private source: DocSource;
   private selectedIndex: number = 0;
   private cachedPositions: Record<string, number> = {};
 
@@ -27,14 +45,20 @@ export class FileListPage extends BasePage {
   private static readonly ID_HEADER_BATT = 2;
   private static readonly ID_BODY = 3;
   private static readonly ID_HEADER_MODE = 4;
+  // OSコンテキストメニュー項目ID（表示対象切替／並び順切替）
+  private static readonly MENU_ITEM_TOGGLE_SOURCE = 1;
+  private static readonly MENU_ITEM_TOGGLE_SORT = 2;
 
 
-  constructor(files: GoogleFile[], onFileSelected: (file: GoogleFile) => Promise<string>, initialFileId?: string, onRefreshFiles?: () => Promise<GoogleFile[]>) {
+  constructor(files: GoogleFile[], onFileSelected: (file: GoogleFile) => Promise<string>, initialFileId?: string, onRefreshFiles?: () => Promise<GoogleFile[]>, options?: FileListPageOptions) {
     super();
-    const isSortByRecent = localStorage.getItem('g_sort_by_recent') === 'true';
-    this.files = isSortByRecent ? [...files] : [...files].sort((a, b) => a.name.localeCompare(b.name));
+    this.baseFiles = [...files];
+    this.files = FileListPage.sortFiles(files);
     this.onFileSelected = onFileSelected;
     this.onRefreshFiles = onRefreshFiles;
+    this.source = options?.source ?? 'cloud';
+    this.onToggleSource = options?.onToggleSource;
+    this.onToggleSort = options?.onToggleSort;
 
     if (initialFileId) {
       const idx = this.files.findIndex(f => f.id === initialFileId);
@@ -46,20 +70,70 @@ export class FileListPage extends BasePage {
     // Initial cache of positions to avoid expensive localStorage lookups during scroll
     this.refreshCache();
     this.pageType = "FileListPage";
-    localStorage.setItem('g_last_page_type', 'list');
+    storageSet('g_last_page_type', 'list');
   }
 
   private refreshCache() {
     try {
-      this.cachedPositions = JSON.parse(localStorage.getItem('g_reading_positions') || '{}');
+      this.cachedPositions = JSON.parse(storageGet('g_reading_positions') || '{}');
     } catch (e) {
       this.cachedPositions = {};
     }
   }
 
+  /** 現在の並び順設定。true = 最近使った順、false = ファイル名順。 */
+  public static isSortByRecent(): boolean {
+    return storageGet('g_sort_by_recent') === 'true';
+  }
+
+  private static sortFiles(files: GoogleFile[]): GoogleFile[] {
+    return FileListPage.isSortByRecent()
+      ? [...files]
+      : [...files].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  public getSelectedFileId(): string | undefined {
+    return this.files[this.selectedIndex]?.id;
+  }
+
+  /** 取得順を保持したまま現在の並び順設定で並べ替える（選択ファイルは維持） */
+  public resortPreservingSelection() {
+    const selectedId = this.getSelectedFileId();
+    this.files = FileListPage.sortFiles(this.baseFiles);
+    const idx = selectedId ? this.files.findIndex(f => f.id === selectedId) : -1;
+    this.selectedIndex = idx !== -1 ? idx : Math.min(this.selectedIndex, Math.max(0, this.files.length - 1));
+  }
+
   public setSelectedIndex(index: number) {
     if (index >= 0 && index < this.files.length) {
       this.selectedIndex = index;
+    }
+  }
+
+  public getSource(): DocSource {
+    return this.source;
+  }
+
+  /**
+   * 表示対象切替・スマホ側の追加/削除を反映して一覧を差し替える。
+   * 閲覧中でも呼んでよく、ダブルタップで戻る一覧が新しい対象になる。
+   */
+  public setFiles(files: GoogleFile[], source: DocSource, initialFileId?: string) {
+    this.baseFiles = [...files];
+    this.files = FileListPage.sortFiles(files);
+    this.source = source;
+    const idx = initialFileId ? this.files.findIndex(f => f.id === initialFileId) : -1;
+    this.selectedIndex = idx !== -1 ? idx : Math.min(this.selectedIndex, Math.max(0, this.files.length - 1));
+    this.refreshCache();
+  }
+
+  /** 閲覧から戻るとき、同じファイルが一覧にあれば選択位置を合わせる */
+  public setSelectedIndexForFile(fileId: string, fallbackIndex: number) {
+    const idx = this.files.findIndex(f => f.id === fileId);
+    if (idx !== -1) {
+      this.selectedIndex = idx;
+    } else if (this.selectedIndex >= this.files.length) {
+      this.selectedIndex = Math.min(fallbackIndex, Math.max(0, this.files.length - 1));
     }
   }
 
@@ -111,11 +185,14 @@ export class FileListPage extends BasePage {
   private getModeText(): string {
     // g_auto_allowed: phone-level permission ("Enable Auto Mode" setting)
     // g_auto_enabled: current glasses auto state (toggled by glasses scroll)
-    const isAutoAllowed = localStorage.getItem('g_auto_allowed') === 'true';
-    const isAutoActive = localStorage.getItem('g_auto_enabled') === 'true';
+    const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
+    const isAutoActive = storageGet('g_auto_enabled') === 'true';
 
-    if (!isAutoAllowed) return "M:lck";
-    return isAutoActive ? "A" : "M";
+    const mode = !isAutoAllowed ? "M:lck" : (isAutoActive ? "A" : "M");
+    // 表示対象: G = Google Drive / L = Local（アプリ内）。
+    // 既存のモードA/M・キャッシュC/NCと同文字にならない形。
+    const sourceMark = this.source === 'local' ? "L" : "G";
+    return `${sourceMark} ${mode}`;
   }
 
   private getCacheText(): string {
@@ -131,6 +208,11 @@ export class FileListPage extends BasePage {
 
 
   private getListText(): string {
+    if (this.files.length === 0) {
+      return this.source === 'local'
+        ? "(No local documents)\nAdd a text file on your phone.\n\n(アプリ内ドキュメントがありません)\nスマホでテキストファイルを追加してください。"
+        : "(No documents)";
+    }
     const DISPLAY_COUNT = 9;
     const LINE_MAX_WIDTH = 56; // Max units for full line width in 572-wide container
     let start = Math.max(0, this.selectedIndex - Math.floor(DISPLAY_COUNT / 2));
@@ -140,7 +222,7 @@ export class FileListPage extends BasePage {
     for (let i = start; i < Math.min(start + DISPLAY_COUNT, this.files.length); i++) {
       const file = this.files[i];
       const ratio = this.cachedPositions[file.id];
-      const showRatio = (this.isCacheEnabled || this.isResumeReadingEnabled) && i === this.selectedIndex && ratio !== undefined;
+      const showRatio = (this.source === 'local' || this.isCacheEnabled || this.isResumeReadingEnabled) && i === this.selectedIndex && ratio !== undefined;
       const ratioStr = showRatio ? ` [${(ratio * 100).toFixed(1)}%]` : "";
       const prefixStr = i === this.selectedIndex ? "> " : "  ";
 
@@ -158,6 +240,21 @@ export class FileListPage extends BasePage {
   render(): PageRenderResult {
     return {
       containerTotalNum: 4,
+      // 長押しで開くOSコンテキストメニューに表示対象切替と並び順切替を登録する。
+      // ラベルは32バイト上限のため英語のみ。並び順は切り替え先を表示し、
+      // 選択で最近順⇔名前順をトグルする。切替後は再描画でラベルも入れ替わる。
+      menuObject: new MenuContainerProperty({
+        menuItems: [
+          new MenuItemProperty({
+            itemName: this.source === 'local' ? "To Google Drive" : "To Local",
+            itemID: FileListPage.MENU_ITEM_TOGGLE_SOURCE,
+          }),
+          new MenuItemProperty({
+            itemName: FileListPage.isSortByRecent() ? "Sort by Name" : "Sort by Recent",
+            itemID: FileListPage.MENU_ITEM_TOGGLE_SORT,
+          }),
+        ],
+      }),
       textObject: [
         new TextContainerProperty({
           xPosition: 4,
@@ -276,12 +373,12 @@ export class FileListPage extends BasePage {
   async afterRender() {
     this.refreshCache(); // Sync latest progress before showing
 
-    if (!this.isCacheEnabled && this.onRefreshFiles) {
+    if ((this.source === 'local' || !this.isCacheEnabled) && this.onRefreshFiles) {
       try {
         const oldId = this.files[this.selectedIndex]?.id;
         const newFiles = await this.onRefreshFiles();
-        const isSortByRecent = localStorage.getItem('g_sort_by_recent') === 'true';
-        this.files = isSortByRecent ? [...newFiles] : [...newFiles].sort((a, b) => a.name.localeCompare(b.name));
+        this.baseFiles = [...newFiles];
+        this.files = FileListPage.sortFiles(newFiles);
         if (oldId) {
           const idx = this.files.findIndex(f => f.id === oldId);
           this.selectedIndex = idx !== -1 ? idx : 0;
@@ -305,20 +402,24 @@ export class FileListPage extends BasePage {
 
     // In AR mode, scroll toggles the auto mode (only if phone allows it)
     if (this.viewMode === GlassViewMode.AR) {
-      const isAutoAllowed = localStorage.getItem('g_auto_allowed') === 'true';
+      const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
       if (!isAutoAllowed) {
         // M:lck - cannot toggle; just refresh the display to confirm state
         await this.updateDisplay(true);
         return;
       }
-      const isAutoActive = localStorage.getItem('g_auto_enabled') === 'true';
+      const isAutoActive = storageGet('g_auto_enabled') === 'true';
       const next = !isAutoActive;
-      localStorage.setItem('g_auto_enabled', next.toString());
+      storageSet('g_auto_enabled', next.toString());
       this.notifySettingsChanged('g_auto_enabled', next.toString());
       await this.updateDisplay(true);
       return;
     }
 
+    if (this.files.length === 0) {
+      await this.updateDisplay();
+      return;
+    }
     if (this.selectedIndex < this.files.length - 1) {
       this.selectedIndex++;
     } else {
@@ -331,20 +432,24 @@ export class FileListPage extends BasePage {
   async onScrollUp() {
     // In AR mode, scroll toggles the auto mode (only if phone allows it)
     if (this.viewMode === GlassViewMode.AR) {
-      const isAutoAllowed = localStorage.getItem('g_auto_allowed') === 'true';
+      const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
       if (!isAutoAllowed) {
         // M:lck - cannot toggle; just refresh the display to confirm state
         await this.updateDisplay(true);
         return;
       }
-      const isAutoActive = localStorage.getItem('g_auto_enabled') === 'true';
+      const isAutoActive = storageGet('g_auto_enabled') === 'true';
       const next = !isAutoActive;
-      localStorage.setItem('g_auto_enabled', next.toString());
+      storageSet('g_auto_enabled', next.toString());
       this.notifySettingsChanged('g_auto_enabled', next.toString());
       await this.updateDisplay(true);
       return;
     }
 
+    if (this.files.length === 0) {
+      await this.updateDisplay();
+      return;
+    }
     if (this.selectedIndex > 0) {
       this.selectedIndex--;
     } else {
@@ -356,6 +461,7 @@ export class FileListPage extends BasePage {
   // openSelectedFile: shared logic for file open (called from both onClick and onListSelect)
   private async openSelectedFile() {
     const file = this.files[this.selectedIndex];
+    if (!file) return; // 空一覧では何もしない
 
     // Check if Resume Reading prompt should be shown
     if (this.isResumeReadingEnabled) {
@@ -380,7 +486,7 @@ export class FileListPage extends BasePage {
     await this.navigate(new LoadingPage(`Loading:\n${this.truncateName(file.name, 47)}`));
 
     const content = await this.onFileSelected(file);
-    localStorage.setItem('g_last_page_type', 'reader');
+    storageSet('g_last_page_type', 'reader');
 
     const readerPage = new ReaderPage(
       this.files,
@@ -397,6 +503,35 @@ export class FileListPage extends BasePage {
 
     // Case 2: Second navigate (the "magic" render that makes it visible on hardware)
     await this.navigate(readerPage);
+  }
+
+  // OSコンテキストメニューの項目選択（表示対象切替／並び順切替）
+  async onMenuItemClick(itemID: number) {
+    if (this.viewMode !== GlassViewMode.NORMAL) return;
+    if (itemID === FileListPage.MENU_ITEM_TOGGLE_SOURCE) {
+      if (!this.onToggleSource) return;
+      await this.onToggleSource();
+    } else if (itemID === FileListPage.MENU_ITEM_TOGGLE_SORT) {
+      if (this.onToggleSort) {
+        // App側で設定保存・PWA連動・一覧再描画（メニューラベル更新）まで行う
+        await this.onToggleSort();
+      } else {
+        const next = !FileListPage.isSortByRecent();
+        storageSet('g_sort_by_recent', next.toString());
+        this.notifySettingsChanged('g_sort_by_recent', next.toString());
+        this.resortPreservingSelection();
+        await this.updateDisplay();
+      }
+    }
+  }
+
+  // 長押し: 表示対象切替メニューを開く（OSメニューが使えない環境向けの補助）
+  async onLongPress() {
+    if (this.viewMode !== GlassViewMode.NORMAL || !this.onToggleSource) return;
+    const menuPage = new SourceMenuPage(this, this.source, this.onToggleSource, this.onToggleSort);
+    await this.navigate(menuPage);
+    await new Promise(resolve => setTimeout(resolve, 800));
+    await this.navigate(menuPage);
   }
 
   // onClick: called via textEvent (TextContainer tap) in NORMAL mode

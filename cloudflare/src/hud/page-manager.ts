@@ -5,26 +5,30 @@ import {
   StartUpPageCreateResult,
   RebuildPageContainer,
 } from "@evenrealities/even_hub_sdk";
+import { storageGet, storageSet } from "../lib/storage";
 
 export interface PageRenderResult {
   containerTotalNum: number;
   textObject?: any[];
   listObject?: any[];
   imageObject?: any[];
+  // OSコンテキストメニュー（長押しで表示）。rebuildで省略すると
+  // ホスト側でカスタムメニューがクリアされる。
+  menuObject?: any;
 }
 
 export abstract class BasePage {
   public isActive: boolean = true;
   public viewMode: GlassViewMode = GlassViewMode.NORMAL;
   public batteryLevel: number = 100; // Default to 100
-  public get isCacheEnabled(): boolean { return localStorage.getItem('g_cache_enabled') !== 'false'; }
-  public get isResumeReadingEnabled(): boolean { return localStorage.getItem('g_resume_reading') === 'true'; }
+  public get isCacheEnabled(): boolean { return storageGet('g_cache_enabled') !== 'false'; }
+  public get isResumeReadingEnabled(): boolean { return storageGet('g_resume_reading') === 'true'; }
   public pageType: string = "BasePage";
   protected bridge!: EvenAppBridge;
   protected navigate!: (page: BasePage) => Promise<boolean>;
   protected refreshBattery!: (force?: boolean) => Promise<number>;
   protected notifySettingsChanged!: (key: string, value: string) => void;
-  public get isAutoMode(): boolean { return localStorage.getItem('g_auto_enabled') === 'true'; }
+  public get isAutoMode(): boolean { return storageGet('g_auto_enabled') === 'true'; }
 
 
   init(
@@ -53,6 +57,8 @@ export abstract class BasePage {
   onScrollDown(_event: any) { }
   onClick(_event: any) { }
   onDoubleClick(_event: any) { }
+  onLongPress(_event: any) { }
+  onMenuItemClick(_itemID: number) { }
 
   // New: specific update for battery
   async onBatteryUpdate(_level: number): Promise<void> { }
@@ -170,7 +176,7 @@ export class PageManager {
     }
 
     // Restore saved view mode
-    let savedMode = localStorage.getItem('g_glass_view_mode') as GlassViewMode;
+    let savedMode = storageGet('g_glass_view_mode') as GlassViewMode;
     if (savedMode === GlassViewMode.HIDDEN) {
       savedMode = GlassViewMode.AR; // Start in 1-line mode if closed in hidden mode
     }
@@ -214,9 +220,13 @@ export class PageManager {
       const handleEvent = async (ev: any, isList = false) => {
         // console.log(`[page-manager.ts]handleEvent ev:${JSON.stringify(ev)}`);
 
-        const eventType = OsEventTypeList.fromJson(ev.eventType);
-        const isClick = eventType === OsEventTypeList.CLICK_EVENT || eventType === undefined;
+        const eventType = OsEventTypeList.fromJson(ev.eventType)
+          ?? (typeof ev.eventType === 'number' ? ev.eventType : undefined);
+        // CLICK省略（eventTypeなし）の既存挙動はタップ扱いのまま。
+        // 未知の数値イベントをタップ扱いしない（長押しでファイルが開く事故防止）。
+        const isClick = eventType === OsEventTypeList.CLICK_EVENT || ev.eventType === undefined;
         const isDoubleClick = eventType === OsEventTypeList.DOUBLE_CLICK_EVENT;
+        const isLongPress = eventType === OsEventTypeList.LONG_PRESS_EVENT;
 
         if (isDoubleClick) {
           await this.handleGlobalDoubleClick();
@@ -224,6 +234,19 @@ export class PageManager {
         }
 
         if (this.viewMode === GlassViewMode.HIDDEN) return;
+
+        if (isLongPress) {
+          if (this.viewMode === GlassViewMode.NORMAL) {
+            await this.currentPage?.onLongPress(ev);
+          }
+          return;
+        }
+        // 長押し離上など、その他のイベントは無視する
+        if (!isClick
+          && eventType !== OsEventTypeList.SCROLL_TOP_EVENT
+          && eventType !== OsEventTypeList.SCROLL_BOTTOM_EVENT) {
+          return;
+        }
 
         if (isList) {
           if (isClick) {
@@ -249,6 +272,17 @@ export class PageManager {
       };
 
 
+      // OSコンテキストメニューの項目選択（menuObjectで登録した項目）
+      const menuItemID = (event as any).menuItemClickEvent?.itemID
+        ?? (event as any).menuItemClickEvent?.Item_ID
+        ?? (event as any).jsonData?.menuItemClickEvent?.itemID;
+      if (typeof menuItemID === 'number') {
+        if (this.viewMode === GlassViewMode.NORMAL) {
+          await this.currentPage?.onMenuItemClick(menuItemID);
+        }
+        return;
+      }
+
       if (event.listEvent) {
         await handleEvent(event.listEvent, true);
       } else if (event.textEvent) {
@@ -268,8 +302,9 @@ export class PageManager {
       // From ReaderPage, always go back to list (Normal mode)
       this.viewMode = GlassViewMode.NORMAL;
       await this.currentPage.onDoubleClick({}); // This usually triggers navigation back to list
-    } else if (this.currentPage.pageType === "ResumePromptPage") {
-      // From ResumePromptPage, handle double click to go back to list
+    } else if (this.currentPage.pageType === "ResumePromptPage"
+      || this.currentPage.pageType === "SourceMenuPage") {
+      // From dialog pages, handle double click to go back to list
       await this.currentPage.onDoubleClick({});
     } else if (this.currentPage.pageType === "FileListPage") {
       // On FileListPage, cycle: NORMAL -> AR -> HIDDEN -> NORMAL
@@ -280,7 +315,7 @@ export class PageManager {
       } else {
         this.viewMode = GlassViewMode.NORMAL;
       }
-      localStorage.setItem('g_glass_view_mode', this.viewMode);
+      storageSet('g_glass_view_mode', this.viewMode);
       await this.renderCurrentMode();
     }
 
@@ -315,6 +350,9 @@ export class PageManager {
 
   private applyViewModeFilter(rendered: PageRenderResult): PageRenderResult {
     if (this.viewMode === GlassViewMode.NORMAL) return rendered;
+
+    // AR/HIDDENではカスタムメニューを出さない（省略＝クリア）
+    rendered.menuObject = undefined;
 
     if (this.viewMode === GlassViewMode.AR) {
       // Keep ONLY the header containers (Main header, Battery, Mode, Cache)
@@ -421,8 +459,18 @@ export class PageManager {
   }
 
 
+  /** 現在表示中のページ（スマホ側切替の反映判定用） */
+  getCurrentPage(): BasePage | undefined {
+    return this.currentPage;
+  }
+
+  /** 現在のページを再描画する（スマホ側で一覧が差し替わったとき等） */
+  async rerenderCurrent(): Promise<void> {
+    await this.renderCurrentMode();
+  }
+
   private async refreshAutoUpdate() {
-    if (this.viewMode === GlassViewMode.HIDDEN || localStorage.getItem('g_auto_enabled') !== 'true') {
+    if (this.viewMode === GlassViewMode.HIDDEN || storageGet('g_auto_enabled') !== 'true') {
       this.stopAutoUpdate();
     } else {
       this.startAutoUpdate();
@@ -439,7 +487,7 @@ export class PageManager {
     this.startBackgroundMode();
 
     this.autoUpdateTimer = setInterval(async () => {
-      if (!this.currentPage || localStorage.getItem('g_auto_enabled') !== 'true') {
+      if (!this.currentPage || storageGet('g_auto_enabled') !== 'true') {
         this.stopAutoUpdate();
         return;
       }

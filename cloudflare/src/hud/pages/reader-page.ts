@@ -4,18 +4,26 @@ import {
 } from "@evenrealities/even_hub_sdk";
 import { BasePage, type PageRenderResult, GlassViewMode } from "../page-manager";
 import { LoadingPage } from "./loading-page";
+import { buildWidgetTexts, saveWidgetTexts } from "../widget-text";
+import { storageGet, storageSet } from "../../lib/storage";
+import { isLocalDocId, localDocExists, recordLastFile } from "../../lib/local-docs";
 
 const VISIBLE_LINES_LIMIT = 9; // Lines 2 to 10 (Header takes 1)
 const MAX_LINE_WIDTH = 56;     // Keep at 56 to prevent body text overflow and hardware auto-wrap conflicts
 
 function getReadingPositions(): Record<string, number> {
   try {
-    const data = localStorage.getItem('g_reading_positions');
+    const data = storageGet('g_reading_positions');
     return data ? JSON.parse(data) : {};
   } catch (e) {
     console.error("Failed to parse g_reading_positions", e);
     return {};
   }
+}
+
+/** グラス閲覧中にスマホ側で削除されたアプリ内ドキュメントか。 */
+function isDeletedLocalDoc(file: { id: string } | undefined): boolean {
+  return !!file && isLocalDocId(file.id) && !localDocExists(file.id);
 }
 
 export interface GoogleFileShort {
@@ -44,6 +52,7 @@ export class ReaderPage extends BasePage {
   private lastTickTime: number = 0;
   private userHasScrolled: boolean = false;
   private showDateTime: boolean = false;
+  private lastWidgetBodyText: string | null = null;
 
 
   constructor(
@@ -76,20 +85,21 @@ export class ReaderPage extends BasePage {
       this.userHasScrolled = true; // Mark as scrolled to allow overwriting old page index with ratio later
     } else {
       // New format (ratio)
-      const shouldResume = resumeFromPosition === true || this.isCacheEnabled;
+      // アプリ内ドキュメントは常時手元にあるのでキャッシュ設定に関わらず復元する
+      const shouldResume = resumeFromPosition === true || this.isCacheEnabled || isLocalDocId(file.id);
       const ratio = (shouldResume && storedVal <= 1.1) ? storedVal : 0;
       this.currentPageIndex = Math.round(ratio * (this.pages.length - 1));
       this.userHasScrolled = false;
     }
     // Determine initial mode from settings
-    const isAutoEnabled = localStorage.getItem('g_auto_enabled') === 'true';
+    const isAutoEnabled = storageGet('g_auto_enabled') === 'true';
     ReaderPage.isAutoMode = isAutoEnabled;
     this.remainingSeconds = ReaderPage.autoScrollSpeed;
     this.lastTickTime = Date.now();
 
     if (this.currentPageIndex >= this.pages.length) this.currentPageIndex = Math.max(0, this.pages.length - 1);
     this.pageType = "ReaderPage";
-    localStorage.setItem('g_last_page_type', 'reader');
+    storageSet('g_last_page_type', 'reader');
   }
 
 
@@ -160,7 +170,7 @@ export class ReaderPage extends BasePage {
   }
 
   private paginate(text: string): string[] {
-    const isVerbatimMode = localStorage.getItem('g_verbatim_mode') === 'true';
+    const isVerbatimMode = storageGet('g_verbatim_mode') === 'true';
     // Normalize text: 2+ empty lines -> 1 empty line
     const MONO_SPACE = '\u3000';
     const normalizedText = text.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/　/g, MONO_SPACE);
@@ -263,7 +273,7 @@ export class ReaderPage extends BasePage {
 
   private getModeText(): string {
     // M:lck when phone has not allowed Auto Mode
-    const isAutoAllowed = localStorage.getItem('g_auto_allowed') === 'true';
+    const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
     if (!isAutoAllowed) return "M:lck";
     if (!ReaderPage.isAutoMode) return "M";
     return `A:${this.remainingSeconds}s`;
@@ -389,14 +399,36 @@ export class ReaderPage extends BasePage {
     }));
 
     const file = this.allFiles[this.currentFileIndex];
+    // 削除済みのアプリ内ドキュメントは読み続けられるが、
+    // 最終ファイル・既読位置・ウィジェット本文は再記録しない
+    if (isDeletedLocalDoc(file)) return;
     const ratio = this.pages.length > 1 ? this.currentPageIndex / (this.pages.length - 1) : 1;
 
     const positions = getReadingPositions();
     positions[file.id] = ratio;
 
-    localStorage.setItem('g_last_file_id', file.id);
-    localStorage.setItem('g_reading_positions', JSON.stringify(positions));
-    localStorage.setItem('g_last_updated', new Date().toLocaleString());
+    recordLastFile(file.id);
+    storageSet('g_reading_positions', JSON.stringify(positions));
+    if (!isLocalDocId(file.id)) {
+      storageSet('g_last_updated', new Date().toLocaleString());
+    }
+
+    await this.saveWidgetText();
+  }
+
+  // ダッシュボードウィジェット用に、今グラスで見ている本文そのものを
+  // SDK localStorageへ保存する。updateDisplayはカウントダウンで毎秒呼ばれるため、
+  // 本文が変わったときだけ書き込む（手動ページ送り・自動スクロール・
+  // ファイル切替・初期表示をここ1か所で拾う）。失敗しても読書は止めない。
+  private async saveWidgetText(): Promise<void> {
+    const body = this.getBodyText();
+    if (body === this.lastWidgetBodyText) return;
+    this.lastWidgetBodyText = body;
+    try {
+      await saveWidgetTexts(this.bridge, buildWidgetTexts(body));
+    } catch (e) {
+      console.log(`[reader-page] widget text save failed: ${e}`);
+    }
   }
 
   async onBatteryUpdate(_level: number): Promise<void> {
@@ -455,7 +487,7 @@ export class ReaderPage extends BasePage {
   private async loadNewFile(index: number, startAtEnd: boolean) {
 
     const file = this.allFiles[index];
-    localStorage.setItem('g_last_file_id', file.id);
+    if (!isDeletedLocalDoc(file)) recordLastFile(file.id);
     await this.navigate(new LoadingPage(`Loading:\n${file.name}`));
 
     try {
@@ -471,11 +503,13 @@ export class ReaderPage extends BasePage {
       const ratio = this.pages.length > 1 ? this.currentPageIndex / (this.pages.length - 1) : 1;
       const positions = getReadingPositions();
       positions[file.id] = ratio;
-      localStorage.setItem('g_last_file_id', file.id);
-      localStorage.setItem('g_reading_positions', JSON.stringify(positions));
+      recordLastFile(file.id);
+      storageSet('g_reading_positions', JSON.stringify(positions));
 
-      localStorage.setItem('g_last_page_type', 'reader');
-      localStorage.setItem('g_last_updated', new Date().toLocaleString());
+      storageSet('g_last_page_type', 'reader');
+      if (!isLocalDocId(file.id)) {
+        storageSet('g_last_updated', new Date().toLocaleString());
+      }
 
       // Case 1: First navigate
       await this.navigate(this);
@@ -488,7 +522,7 @@ export class ReaderPage extends BasePage {
     } catch (err) {
 
       console.error("Failed to load file", err);
-      localStorage.setItem('g_last_page_type', 'list');
+      storageSet('g_last_page_type', 'list');
       await this.navigate(this.listPage);
     }
   }
@@ -506,14 +540,14 @@ export class ReaderPage extends BasePage {
 
   private async toggleModeAndRefresh() {
     // Cannot toggle if phone has not allowed Auto Mode
-    const isAutoAllowed = localStorage.getItem('g_auto_allowed') === 'true';
+    const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
     if (!isAutoAllowed) {
       await this.updateDisplay();
       return;
     }
 
     const nextMode = !ReaderPage.isAutoMode;
-    localStorage.setItem('g_auto_enabled', nextMode.toString());
+    storageSet('g_auto_enabled', nextMode.toString());
     this.notifySettingsChanged('g_auto_enabled', nextMode.toString());
 
     ReaderPage.isAutoMode = nextMode;
@@ -531,8 +565,8 @@ export class ReaderPage extends BasePage {
     }
 
     // Special check for Global Settings (e.g. if disabled from Smartphone UI)
-    const isAutoAllowed = localStorage.getItem('g_auto_allowed') === 'true';
-    const isAutoEnabled = localStorage.getItem('g_auto_enabled') === 'true';
+    const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
+    const isAutoEnabled = storageGet('g_auto_enabled') === 'true';
     if (!isAutoAllowed || !isAutoEnabled) {
       ReaderPage.isAutoMode = false;
       await this.updateDisplay();
@@ -573,12 +607,15 @@ export class ReaderPage extends BasePage {
   async onDoubleClick() {
     // console.log(`[render-page.ts]onDoubleClick start`);
     ReaderPage.isAutoMode = false; // Ensure auto mode is cleared to avoid CLICK sequence conflict
-    localStorage.setItem('g_auto_mode_active', 'false');
-    // Sync selected index back to list
-    if ((this.listPage as any).setSelectedIndex) {
+    storageSet('g_auto_mode_active', 'false');
+    // Sync selected index back to list (表示対象が切り替わっていたら合わせない)
+    const currentFile = this.allFiles[this.currentFileIndex];
+    if (currentFile && (this.listPage as any).setSelectedIndexForFile) {
+      (this.listPage as any).setSelectedIndexForFile(currentFile.id, this.currentFileIndex);
+    } else if ((this.listPage as any).setSelectedIndex) {
       (this.listPage as any).setSelectedIndex(this.currentFileIndex);
     }
-    localStorage.setItem('g_last_page_type', 'list');
+    storageSet('g_last_page_type', 'list');
 
     console.log(`[render-page.ts]onDoubleClick navigate(listPage) before`);
 
@@ -602,14 +639,14 @@ export class ReaderPage extends BasePage {
 
   private async savePosition() {
     if (!this.isActive) return;
-    // In NC mode, only save if explicitly scrolled/moved
-    if (!this.isCacheEnabled && !this.userHasScrolled) return;
-
     const file = this.allFiles[this.currentFileIndex];
     if (!file || !file.id) return;
+    if (isDeletedLocalDoc(file)) return;
+    // In NC mode, only save if explicitly scrolled/moved (アプリ内は常時保存)
+    if (!isLocalDocId(file.id) && !this.isCacheEnabled && !this.userHasScrolled) return;
     const ratio = this.pages.length > 1 ? this.currentPageIndex / (this.pages.length - 1) : 0;
     const positions = getReadingPositions();
     positions[file.id] = ratio;
-    localStorage.setItem('g_reading_positions', JSON.stringify(positions));
+    storageSet('g_reading_positions', JSON.stringify(positions));
   }
 }

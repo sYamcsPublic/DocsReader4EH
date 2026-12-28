@@ -1,8 +1,8 @@
 
 # Docs Reader for EvenHub
 
-Google Docs reader application for Even Realities G2 glasses.  
-Even Realities G2 グラスで Google ドキュメントを閲覧するためのリーダーアプリです。
+Text reader application for Even Realities G2 glasses. Read Google Docs from your Google Drive, or create, upload, edit, and download local text documents without Google login.  
+Even Realities G2 グラス向けテキストリーダーアプリです。GoogleドライブのGoogleドキュメントに加え、Googleログインなしでアプリ内テキストの新規作成・アップロード・編集・ダウンロードができます。
 
 - [English](#english)
 - [日本語](#japanese)
@@ -18,8 +18,11 @@ Even Realities G2 グラスで Google ドキュメントを閲覧するための
 > Immediately after an update, the app may fail to launch (e.g., the screen may go blank or the app may behave erratically). If this happens, please **relaunch the app**. The update will complete automatically when you restart the app.
 
 ## 1. Features
-- **Google Drive Integration**: Set a specific folder in your Google Drive to display only the plain text information of Google Docs directly on Even G2. (Assumes Google account login.)
-- **Persistent Settings**: Google account login and various settings are persisted once configured.
+- **Local Documents (no Google login required)**: Create text documents in the app, upload .txt/.md files, edit or delete them by swiping, and download them back as .txt files. Local documents are stored on your device and can be read on your phone and glasses.
+- **Google Drive Integration**: Set a specific folder in your Google Drive to display only the plain text information of Google Docs directly on Even G2. This feature requires a Google account and your own GCP Client ID/Secret.
+- **Dashboard Widget**: The last text shown on your glasses is also shown in the Even dashboard widget (Card and Expanded views), so you can glance at where you left off. Before any text has been shown, guidance text is displayed instead.
+- **Document Source and Sort Switching**: Switch the document list between Google Drive (`G`) and Local Documents (`L`), and toggle the sort order between recently used and file name from the phone list header, settings, or glasses list menu. The icons and menu items show the destination you will switch to.
+- **Persistent Settings**: Settings, reading positions, the document cache, and local documents are persisted on the device. Google account login is also persisted once configured.
 - **Versatile Use Cases**: Usage depends on the user's imagination.
   - **Example 1: Long-form reading (Papers, Novels, etc.)**  
     By keeping the **"Content Cache" enabled**, you can store long texts that rarely change in Google Drive and enjoy reading them across your glasses, smartphone, and PC. This is the primary recommended use case.
@@ -36,6 +39,9 @@ Additionally, behavior may become unstable due to power-saving modes on the Even
 - Restart the Even app on your smartphone, or restart the smartphone itself
 
 ## 3. Initial Setup for General Users
+
+> [!IMPORTANT]
+> **Local Documents require no initial setup.** Install/open the app and use **Local Documents** to create, upload, edit, download, and read text without Google login. Sections 3.1-3.5 below are only for Google Drive integration, which requires your own GCP Client ID/Secret, a Google account, and a Drive Folder ID.
 
 ### 3.1 Note the Google Drive Folder ID
 Access the Google Drive folder you want to read. The Folder ID is the part of the URL shown below:
@@ -69,6 +75,7 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
 - **Smartphone (Android/Chrome)**: Tap the menu (three dots) and select "Install app".
 
 ### 3.4 Operations in PWA App
+The following steps are for Google Drive integration. To use Local Documents only, launch the app and tap **Local Documents**; no Google login or GCP setup is required.
 1. Launch the app installed in 3.3 above.
 2. Enter the **Google Client ID** obtained in 3.2 into the settings field.
 3. Enter the **Google Client Secret** obtained in 3.2 into the settings field.
@@ -84,6 +91,7 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
 
 
 ### 3.5 Operations in Even App (Smartphone)
+The following steps are for Google Drive integration. To use Local Documents only, install/open the app and use **Local Documents**; no Google login or GCP setup is required.
 1. Install this app via EvenHub.
 2. Repeat steps 3.4.2 to 3.4.4 within the settings screen of the Even app.
 3. In the **PWA app** (from 3.4), tap the copy icon in "My Refresh Token (Copy from here)".
@@ -105,7 +113,7 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
 - **Log-in Info**: Displays the logged-in user icon and name. Use the "LOGOUT" button to sign out.
 - **"Read on Device" Button**: Transitions to either the "Document List" or "Content View" (most recent state).
 - **"Sync Glasses" Button (Even App only)**: Displays the "Document List" on the glasses.
-- **"Demo HUD" Button (Even App only)**: Displays an error list or dummy data on the glasses to test HUD modes without full setup.
+- **"Local Documents" Button**: Opens documents stored in the app itself. Text documents can be created in the app or added by uploading text files (.txt/.md) from the local document list (**+ New** / **+ Upload**), and read on the phone and glasses without Google login. Swipe a local document right to edit its name and text, or left to delete it (deletion always asks for confirmation). The document list can be switched between Google Drive and local documents with the icon at the top right (long-press on the glasses list also opens the switch menu). The sort order (recently used / file name) can also be toggled with the icon to its left, and stays in sync with the setting and the glasses list menu. Each document in the list (Google Drive and local) has a download icon at the right end of its card; tapping it saves the document text as a .txt file (UTF-8). On iPhone/iPad the share sheet opens so you can save it to Files, and in browsers where file saving is not available (such as the Even app browser) the full text is copied to the clipboard instead, with a dialog letting you know.
 - **"Close Glasses App" Button (Even App only)**: Exits the app on the glasses HUD.
 
 ### 4.2 App Settings Screen
@@ -126,6 +134,7 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
 - **Sort by Recent**:
   - When enabled, the document list will be sorted by "Last Used Time" in descending order.
   - The default setting is disabled (if disabled, the documents are sorted by name).
+  - It can also be toggled from the document list header. The icon shows the destination: tap the clock icon to sort by recent, or the A-Z icon to sort by name.
 - **Resume Reading Prompt**: 
   - When enabled, you will be asked whether to resume from your last reading position or start from the beginning each time you open a document.
   - On the PWA/smartphone, a standard confirmation dialog is displayed. On glasses, a custom dialog with Yes/No options (selectable by scrolling) is shown.
@@ -137,7 +146,10 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
 - **Color Theme**: Sets the color theme for PC/Smartphone screens.
 
 ### 4.3 Document List Screen
-- Displays a list of Google Docs in the specified folder.
+- Displays either Google Docs in the specified Drive folder or Local Documents stored in the app. Use the icon at the top right to switch the source; the icon shows the destination.
+- In Local Documents, **+ New** creates a document and **+ Upload** adds a .txt/.md file. Swipe right to edit a local document, or left to delete it (deletion always asks for confirmation).
+- Use the sort icon to the left of the source icon to toggle between recently used and file name order. The icon shows the destination (clock for recent, A-Z for name), and the setting stays in sync with App Settings and the glasses list menu.
+- Each card has a download icon at its right end. It saves the document text as a UTF-8 .txt file; where file saving is unavailable, the full text is copied to the clipboard with a dialog.
 - Shows the read percentage for each document (when Cache mode is enabled, or when the Resume Reading Prompt is enabled).
 - Tap a document to transition to the "Content View".
 - **On Glasses**: Double-tap to cycle through modes:
@@ -146,7 +158,8 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
   - **Screen-Off Mode**: Hides the entire screen (*2).
 
 ### 4.4 Document List (Glasses HUD Display)
-- (*1) In these modes, the top line shows: "Current Time, Status (M/A/M:lck), Cache Status (C:On / NC:Off), Glasses Battery Level".
+- (*1) In these modes, the top line shows the document source (`G` for Google Drive / `L` for Local Documents), current time, status (M/A/M:lck), cache status (C:On / NC:Off), and glasses battery level.
+- Open the glasses menu from the document list to switch the source with **To Google Drive** / **To Local** and the sort order with **Sort by Recent** / **Sort by Name**. Each item shows the destination and stays in sync with the phone list and settings.
 - **One-Line Mode actions**:
   - **Single Tap**: Refreshes the display (Time, Battery). (Auto-updates periodically in Auto mode; only on interaction in Manual mode).
   - **Scroll Up/Down**: Toggles between Manual and Auto mode (only if "Allow Auto Mode" is enabled on the smartphone). If "M:lck" is displayed, the mode is locked to Manual.
@@ -167,6 +180,8 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
 - No income is generated from this application.
 - Irreversible updates or service suspension may occur.
 - This app handles only the information necessary for login. We do not collect or transmit personal information to external parties. (In other words, even if you contact us, we likely cannot provide personalized support as we cannot identify individual users.)
+- Local Documents, settings, reading positions, the document cache, and widget text are stored on your device (Even Hub SDK storage and/or browser storage) and are not sent to a developer server. The app connects to Google only when you use Google Drive integration.
+- GCP Client ID/Secret are obtained and managed by each user for Google Drive integration. They are not required for Local Documents.
 - To sync read progress across various devices, two files (`DocsReader4EH.datetime.txt`, `DocsReader4EH.data.json`) will be created/updated in the root of your own Google Drive. Please allow these files to exist. Modify or delete them at your own risk.
 - Keep your GCP Client ID and Client Secret secure.
 
@@ -174,6 +189,8 @@ Open `https://docsreader4eh.syamcspublic.workers.dev/` in your browser.
 
 ### 6.1 Architecture
 The `evenhub` package primarily handles redirection to the main application hosted on `cloudflare`. The core logic resides in the `cloudflare` directory.
+
+Settings, GCP credentials, reading positions, the document cache, and local documents are stored through a storage layer (`cloudflare/src/lib/storage.ts`). When running inside the Even app, values are also saved to the Even Hub SDK storage (`setLocalStorage`), which survives app restarts and updates; the browser `localStorage` copy is kept as a fallback and for standalone PWA use. On startup the two copies are reconciled, so existing settings are carried over automatically. Note that changes made in the standalone PWA are imported the next time the app is opened via the Even app, while changes made via the Even app do not automatically flow back to the standalone PWA (use the Google Drive sync for reading positions).
 
 ### 6.2 side: Cloudflare
 #### 6.2.1 Installation
@@ -239,12 +256,13 @@ npm run qr
 #### 6.3.3 Build Package for Production
 ```bash
 cd evenhub
+npm install
 npm run pack
 ```
-This generates `DocsReader4EH.ehpk`.
+This generates the `.ehpk` file named in `evenhub/package.json`. Do not add `-c` to `evenhub pack` for this already-registered app; it fails with "Package ID is already taken".
 
 #### 6.3.4 Deployment
-Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
+Deploy the Cloudflare PWA first, verify it with the currently published EvenHub build, and then upload the new `.ehpk` through the [EvenHub Portal](https://hub.evenrealities.com) for review. If you use the EvenHub CLI, log in first (`npx evenhub login`) and confirm the signed-in account with `npx evenhub self-check` before uploading. Keep the PWA unchanged while review is pending except for urgent fixes.
 
 ## 7. Version History
 - **2026/04/16**: Initial official release on Evenhub.
@@ -258,6 +276,7 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 - **2026/05/23**: Added a feature that displays the name of the file being loaded in the background of the “Resume Reading Prompt” dialog. Added a feature to close the dialog with a double-tap.
 - **2026/05/31**: Added notes regarding token expiration to the README.
 - **2026/08/05**: Added an option to sort the document list by "Last Used Time" in descending order. The default setting is disabled (if disabled, the documents are sorted by name).
+- **2026/12/28**: Added Local Documents that work without Google login (create, upload, swipe to edit/delete, and download as .txt), Google Drive/Local source switching, sort-order switching from the phone list and glasses menu, and a dashboard widget showing the last text read on glasses. Settings, reading positions, cache, and local documents now persist through Even Hub SDK storage with browser storage as a fallback. Updated the Even Hub SDK.
 
 ---
 
@@ -270,8 +289,11 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 > バージョンアップ直後はアプリの起動に失敗する可能性があります（画面が真っ白になる、挙動が不安定になるなど）。その際は、**再度アプリを起動**してください。再起動等を行うことで自動的にバージョンアップが完了します。
 
 ## 1. 本アプリの特色
-- **Google ドライブ連携**: 自身のGoogleドライブの特定フォルダを設定し、フォルダ直下のGoogleドキュメントのプレーンなテキスト情報のみをEven G2に表示します。（Googleアカウントのログインを前提としています。）
-- **設定の永続化**: Googleアカウントのログインや各種設定は一度設定すれば永続化されます。
+- **アプリ内ドキュメント（Googleログイン不要）**: アプリ内でテキストを新規作成したり、.txt/.mdファイルをアップロードしたり、スワイプで編集・削除したり、.txtファイルとしてダウンロードしたりできます。アプリ内ドキュメントは端末内に保存され、スマホとグラスの両方で読めます。
+- **Google ドライブ連携**: 自身のGoogleドライブの特定フォルダを設定し、フォルダ直下のGoogleドキュメントのプレーンなテキスト情報のみをEven G2に表示します。この機能にはGoogleアカウントと、ご自身のGCP Client ID／Secretが必要です。
+- **ダッシュボードウィジェット**: 最後にグラスで表示したテキストをEvenのダッシュボードウィジェット（Card／Expanded）にも表示し、続きをちらっと確認できます。まだテキストを表示していない場合は案内文を表示します。
+- **表示対象と並び順の切替**: ドキュメント一覧をGoogleドライブ（`G`）とアプリ内ドキュメント（`L`）で切り替えたり、並び順を最近順／名前順で切り替えたりできます。スマホ一覧ヘッダー、設定、グラス一覧メニューが連動し、アイコンとメニュー項目は切り替え先を示します。
+- **設定の永続化**: 設定、既読位置、本文キャッシュ、アプリ内ドキュメントは端末内に保存されます。Googleアカウントのログインも一度設定すれば永続化されます。
 - **多種多様な使い方**: ユーザのアイデア次第で使い方は多種多様です。
   - **活用例1：長文の読書（論文や小説など）**  
     「**キャッシュを有効**」にした状態で、更新頻度が低く比較的長文のテキストをGoogleドライブに入れておき、グラス・スマホ・PCを跨いでシームレスに読書を楽しむ。（本アプリの最も想定している利用シーンです）
@@ -288,6 +310,9 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 - スマホのEvenアプリ自体の再起動、スマホ自体の再起動
 
 ## 3. 一般ユーザ向けの当アプリの初期設定方法
+
+> [!IMPORTANT]
+> **アプリ内ドキュメントだけなら初期設定は不要です。** アプリをインストール／起動して **Local Documents** を使えば、Googleログインなしでテキストの新規作成・アップロード・編集・ダウンロード・閲覧ができます。以下の3.1〜3.5はGoogleドライブ連携を使う場合のみ必要で、ご自身のGCP Client ID／Secret、Googleアカウント、DriveフォルダIDが必要です。
 
 ### 3.1 Googleドライブの特定フォルダのフォルダIDをメモ
 目的のGoogleドライブフォルダを開きます。URLの以下の部分がフォルダIDです。
@@ -321,6 +346,7 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 - **スマホ (Android/Chrome)**: メニュー（三点リーダー）から「アプリをインストール」を選択。
 
 ### 3.4 PWAアプリでの操作
+以下はGoogleドライブ連携の手順です。アプリ内ドキュメントだけを使う場合は、アプリを起動して **Local Documents** をタップしてください。GoogleログインやGCP設定は不要です。
 1. 上記3.3でインストールしたアプリを起動します。
 2. 設定画面の「Google Client ID」に 3.2 で取得したIDを入力（コピペ推奨）。
 3. 設定画面の「Google Client Secret」に 3.2 で取得したシークレットを入力（コピペ推奨）。
@@ -336,6 +362,7 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 
 
 ### 3.5 Evenアプリでの操作
+以下はGoogleドライブ連携の手順です。アプリ内ドキュメントだけを使う場合は、アプリをインストール／起動して **Local Documents** を使ってください。GoogleログインやGCP設定は不要です。
 1. EvenHubで本アプリをインストールします。
 2. Evenアプリ内の設定画面でも、3.4.2～3.4.4と同様の操作を実施します。
 3. **PWAアプリ**（3.4）の設定内にある「My Refresh Token (Copy from here)」のコピーアイコンをタップしてトークンをコピーします。
@@ -357,7 +384,7 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 - **ログインユーザ表示欄**: ログイン中のアイコンとユーザ名を表示。「LOGOUT」ボタンからログアウトも可能です。
 - **「Read on Device」ボタン**: 「Document List」画面、もしくは「本文表示」画面（直近の状態）を表示します。
 - **「Sync Glasses」ボタン (Evenアプリのみ)**: グラスに「Document List」画面を表示します。
-- **「Demo HUD」ボタン (Evenアプリのみ)**: 設定が未完了でもグラス側の表示や操作を体験できるモードで起動します。
+- **「Local Documents / アプリ内ドキュメント」ボタン**: アプリ内に保存したドキュメントを開きます。アプリ内一覧からテキストを新規作成したり、テキストファイル（.txt/.md）をアップロードしたりでき（**+ New** / **+ Upload**）、Googleログインなしでスマホとグラスの両方で読めます。アプリ内ドキュメントは右スワイプで名前・本文を編集、左スワイプで削除できます（削除時は常に確認ダイアログが出ます）。ドキュメント一覧は右上のアイコンでGoogleドライブとアプリ内を切り替えられます（グラスの一覧で長押ししても切替メニューが開きます）。その左のアイコンで並び順（最近順／名前順）も切り替えられ、設定やグラス側一覧メニューと連動します。一覧の各ドキュメント（Googleドライブ／アプリ内とも）にはカード右端にダウンロードアイコンがあり、タップすると本文を.txtファイル（UTF-8）として保存できます。iPhone／iPadでは共有シートが開くので「ファイルに保存」から保存してください。Evenアプリ内ブラウザなどファイル保存ができない環境では、代替として本文全体をクリップボードへコピーし、ダイアログでお知らせします。
 - **「Close Glasses App」ボタン (Evenアプリのみ)**: グラス側のアプリを終了します。
 
 ### 4.2 「App Settings」画面
@@ -378,6 +405,7 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 - **Sort by Recent**:
   - 有効にすると、ドキュメントリストの表示順が「最終使用日時」の降順になります。
   - この設定はデフォルトで無効です（無効の場合はドキュメント名順）。
+  - ドキュメント一覧ヘッダーのアイコンからも切り替えられます。アイコンは切り替え先を示し、時計をタップすると最近順、A-Zをタップすると名前順になります。
 - **Resume Reading Prompt**: 
   - 有効にすると、ドキュメントを開くたびに前回の既読位置から再開するか、最初から読むかを確認するダイアログが表示されます。
   - PWA/スマホではブラウザ標準の確認ダイアログが表示されます。グラス側では、上下スクロールでYes/Noを選択する独自ダイアログが表示されます。
@@ -389,7 +417,10 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 - **Color Theme**: PC/スマホ側のカラーテーマ。
 
 ### 4.3 「Document List」画面
-- 指定フォルダ直下のGoogleドキュメント一覧を表示。
+- 指定フォルダ直下のGoogleドキュメント一覧、またはアプリ内に保存したドキュメント一覧を表示します。右上のアイコンで表示対象を切り替えられ、アイコンは切り替え先を示します。
+- アプリ内一覧では **+ New** で新規作成、**+ Upload** で.txt/.mdファイルを追加できます。右スワイプで編集、左スワイプで削除でき、削除時は常に確認ダイアログが出ます。
+- 表示対象アイコンの左にある並び順アイコンで、最近順／名前順を切り替えられます。アイコンは切り替え先を示し（時計は最近順、A-Zは名前順）、設定やグラス側一覧メニューと連動します。
+- 各カード右端のダウンロードアイコンで、本文をUTF-8の.txtファイルとして保存できます。ファイル保存ができない環境では、代替として本文全体をクリップボードへコピーし、ダイアログでお知らせします。
 - 既読割合（%）が表示されます（キャッシュモード有効時、または「Resume Reading Prompt」有効時）。
 - ドキュメントをタップすると「本文表示」画面へ遷移します。
 - **グラス側操作**: ダブルタップするたびに以下のモードを切り替えます。
@@ -398,7 +429,8 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
   - **消灯モード**: 画面全体を非表示にする (*2)
 
 ### 4.4 「Document List」画面のグラス表示
-- (*1) では1行目に「現在日時、モード(M/A/M:lck)、キャッシュ状態(C:ON / NC:OFF)、グラスバッテリー残量」が表示されます。
+- (*1) では1行目に表示対象（Googleドライブは `G`、アプリ内ドキュメントは `L`）、現在日時、モード(M/A/M:lck)、キャッシュ状態(C:ON / NC:OFF)、グラスバッテリー残量が表示されます。
+- ドキュメント一覧でグラスメニューを開くと、**To Google Drive**／**To Local** で表示対象を、**Sort by Recent**／**Sort by Name** で並び順を切り替えられます。各項目は切り替え先を示し、スマホ一覧や設定と連動します。
 - **1行モードでのアクション**:
   - **シングルタップ**: 画面更新（日時・バッテリー）。自動モードでは定期更新されます。
   - **上下スクロール**: 手動(M)と自動(A)モードの切替（スマホ側で Auto Mode が許可されている場合のみ）。「M:lck」と表示されている場合は、手動から切り替えることはできません。
@@ -419,6 +451,8 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 - 本アプリに関連した収入は一切発生していません。
 - 不可逆的なバージョンアップ、もしくはサービス停止の可能性があります。
 - ログインに必要な情報のみを扱っています。個人情報の収集や外部への送信は行っていません。（逆に言えばお問い合わせをいただいても、個人情報が特定できないため対応できない可能性が高いです。）
+- アプリ内ドキュメント、設定、既読位置、本文キャッシュ、ウィジェット用テキストは端末内（Even Hub SDK保存および／またはブラウザ保存）に置き、開発者サーバへ送信しません。Googleへ接続するのはGoogleドライブ連携を使う場合のみです。
+- GCP Client ID／SecretはGoogleドライブ連携用に利用者自身で取得・管理するもので、アプリ内ドキュメントだけなら不要です。
 - デバイス間で既読状況を共有するため、ユーザー自身のGoogleドライブのマイドライブ直下に `DocsReader4EH.datetime.txt` および `DocsReader4EH.data.json` が作成・更新されます。これらのファイルの存在を許容してください。変更・削除は自己責任となります。
 - GCPのクライアントIDやクライアントシークレットは、漏洩しないようユーザ自身で厳重に管理してください。
 
@@ -426,6 +460,8 @@ Upload the `.ehpk` file to the [EvenHub Portal](https://hub.evenrealities.com).
 
 ### 6.1 アプリ構成
 `evenhub` フォルダの内容はCloudflareへのリダイレクトを主な役割としています。アプリ本体のロジックは `cloudflare` フォルダに集約されています。
+
+設定・GCP情報・既読位置・本文キャッシュ・アプリ内ドキュメントは保存層（`cloudflare/src/lib/storage.ts`）を通して保存されます。Evenアプリ内で開いた場合は、アプリの再起動やアップデートでも残るEven Hub SDK保存（`setLocalStorage`）へも保存し、ブラウザの `localStorage` 側はフォールバックと単体PWA用に残します。起動時に両者を照合するため、既存の設定は自動で引き継がれます。なお、単体PWAで変更した設定は次にEvenアプリ経由で開いたときに取り込まれますが、Evenアプリ経由で変更した設定が単体PWAへ自動で戻ることはありません（既読位置はGoogle Drive同期を利用してください）。
 
 ### 6.2 side: Cloudflare
 
@@ -499,12 +535,13 @@ npm run qr
 #### 6.3.3 本番パッケージビルド
 ```bash
 cd evenhub
+npm install
 npm run pack
 ```
-`DocsReader4EH.ehpk` が生成されます。
+`evenhub/package.json` で指定した名前の `.ehpk` ファイルが生成されます。登録済みアプリのため `evenhub pack` に `-c` は付けないでください（「Package ID is already taken」になります）。
 
 #### 6.3.4 デプロイ
-`.ehpk` ファイルを [EvenHub Portal](https://hub.evenrealities.com) にアップロードします。
+まずCloudflare PWAをデプロイし、現在公開中のEvenHubビルドで動作確認してから、新しい `.ehpk` を [EvenHub Portal](https://hub.evenrealities.com) へアップロードして審査提出します。EvenHub CLIを使う場合は、先にログインし（`npx evenhub login`）、アップロード前に `npx evenhub self-check` でログイン中のアカウントを確認してください。審査中は緊急修正を除きPWAを変更しないでください。
 
 ## 7. バージョン履歴
 - **2026/04/16**: Evenhubへの正式リリース。
@@ -518,6 +555,7 @@ npm run pack
 - **2026/05/23**: 「Resume Reading Prompt」のダイアログ背景に読み込み中ファイル名を表示。ダブルタップでダイアログを閉じる機能を追加。
 - **2026/05/31**: READMEにトークン有効期限に関する注意書きを追加。
 - **2026/08/05**: ドキュメントリストの表示順を「最終使用日時」順にするオプションを追加。デフォルトはドキュメント名順。
+- **2026/12/28**: Googleログインなしで使えるアプリ内ドキュメント（新規作成・アップロード・スワイプ編集／削除・.txtダウンロード）、Googleドライブ／アプリ内の表示対象切替、スマホ一覧とグラスメニューからの並び順切替、最後にグラスで読んだテキストを表示するダッシュボードウィジェットを追加。設定・既読位置・キャッシュ・アプリ内ドキュメントをEven Hub SDK保存へ永続化し、ブラウザ保存をフォールバックとして残す形に移行。Even Hub SDKを更新。
 
 ---
 

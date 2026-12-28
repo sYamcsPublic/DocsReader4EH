@@ -2,7 +2,10 @@
  * Google Drive & Identity Services Helper
  */
 
+import { storageGet, storageSet, storageRemove, flushStorage } from './storage';
+
 export interface GoogleUser {
+
   accessToken: string;
   name: string;
   email: string;
@@ -63,7 +66,9 @@ export class GoogleDriveService {
 
     // Generate and store PKCE verifier in localStorage for better persistence
     const verifier = await this.generateCodeVerifier();
-    localStorage.setItem('g_pkce_verifier', verifier);
+    storageSet('g_pkce_verifier', verifier);
+    // Googleへ遷移する前にSDK側へも届けておく（WebViewが作り直されても残るように）
+    await flushStorage();
     const challenge = await this.generateCodeChallenge(verifier);
 
     const responseType = "code";
@@ -84,7 +89,7 @@ export class GoogleDriveService {
   // --- Token Refresh ---
 
   async tryRefresh(): Promise<GoogleUser | null> {
-    const refreshToken = localStorage.getItem('g_refresh_token');
+    const refreshToken = storageGet('g_refresh_token');
     if (!refreshToken) return null;
 
     try {
@@ -105,7 +110,8 @@ export class GoogleDriveService {
         return await this.loadProfile();
       } else {
         console.warn("Refresh failed:", data);
-        localStorage.removeItem('g_refresh_token');
+        storageRemove('g_refresh_token');
+        void flushStorage();
         return null;
       }
     } catch (err) {
@@ -137,7 +143,7 @@ export class GoogleDriveService {
         return null; 
       }
 
-      const verifier = localStorage.getItem('g_pkce_verifier');
+      const verifier = storageGet('g_pkce_verifier');
       if (!verifier) {
         if (this.user) return this.user;
         console.warn("[Auth] No PKCE verifier found. (Already consumed or session lost)");
@@ -168,7 +174,8 @@ export class GoogleDriveService {
         });
 
         const data = await res.json();
-        localStorage.removeItem('g_pkce_verifier');
+        storageRemove('g_pkce_verifier');
+        void flushStorage();
 
         if (data.error) {
           console.error("[Auth] Token exchange error:", data.error, data.error_description);
@@ -178,7 +185,8 @@ export class GoogleDriveService {
         if (data.access_token) {
           this.accessToken = data.access_token;
           if (data.refresh_token) {
-            localStorage.setItem('g_refresh_token', data.refresh_token);
+            storageSet('g_refresh_token', data.refresh_token);
+            await flushStorage();
           }
           return await this.loadProfile();
         }
