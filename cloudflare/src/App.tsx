@@ -19,6 +19,7 @@ import {
   type LocalDocMeta,
 } from './lib/local-docs';
 import { PageManager } from './hud/page-manager';
+import { renderStartupPage } from './hud/startup-page';
 import { FileListPage } from './hud/pages/file-list-page';
 import { ReaderPage } from './hud/pages/reader-page';
 import { ResumePromptPage } from './hud/pages/resume-prompt-page';
@@ -110,6 +111,9 @@ function App() {
     return savedMode === 'evenhub';
   }, []);
   const pageManagerRef = useRef<PageManager | null>(null);
+  // 起動コンテナ作成済みか。evenhub側で開始表示を出した場合はstartup=1で渡る。
+  const startupCreatedRef = useRef(
+    new URLSearchParams(window.location.search).get('startup') === '1');
   const glassesListPageRef = useRef<FileListPage | null>(null);
   const docSourceRef = useRef<DocSource>(docSource);
   const cloudFilesRef = useRef<any[]>([]);
@@ -284,6 +288,9 @@ function App() {
     setStatus("Searching for bridge...");
     try {
       const b = await getBridge();
+      // ログイン判定や保存照合より前に、グラスへ開始表示を出す。
+      // 未ログインでも起動直後にグラスが空白にならないようにする。
+      startupCreatedRef.current = await renderStartupPage(b, startupCreatedRef.current);
       // SDK保存と照合して移行・復元してから、グラス側処理を始める
       await initStorage(b);
       refreshSettingsFromStorage();
@@ -381,6 +388,19 @@ function App() {
 
     // Handle problem 1: Update phone UI when app is closed from glasses
     const unsubEvent = bridge.onEvenHubEvent((event) => {
+      // 開始表示のまま（未ログイン/未同期でページ未表示）ダブルタップされたら
+      // OS終了確認を出す。ページ表示中はPageManager側が処理する。
+      if (!pageManagerRef.current) {
+        const ev: any = event.sysEvent ?? event.textEvent ?? event.listEvent;
+        const eventType = ev
+          ? (OsEventTypeList.fromJson(ev.eventType)
+            ?? (typeof ev.eventType === 'number' ? ev.eventType : undefined))
+          : undefined;
+        if (eventType === OsEventTypeList.DOUBLE_CLICK_EVENT) {
+          void bridge.shutDownPageContainer(1);
+          return;
+        }
+      }
       if (event.sysEvent) {
         const type = event.sysEvent.eventType;
         // Handle SYSTEM_EXIT_EVENT and ABNORMAL_EXIT_EVENT
@@ -389,8 +409,10 @@ function App() {
           setIsGlassesActive(false);
           if (pageManagerRef.current) {
             pageManagerRef.current.destroy();
+            pageManagerRef.current = null;
           }
           glassesListPageRef.current = null;
+          startupCreatedRef.current = false;
           setStatus("Bridge Ready"); // Back to ready/green state
         }
       }
@@ -825,7 +847,8 @@ function App() {
         (key, value) => {
           if (key === 'g_auto_enabled') setIsAutoEnabled(value === 'true');
           if (key === 'g_sort_by_recent') setIsSortByRecent(value === 'true');
-        }
+        },
+        startupCreatedRef.current
       );
       pageManagerRef.current = pageManager;
 
@@ -946,9 +969,11 @@ function App() {
     if (!bridge) return;
     try {
       await bridge.shutDownPageContainer(0);
+      startupCreatedRef.current = false;
       setIsGlassesActive(false);
       if (pageManagerRef.current) {
         pageManagerRef.current.destroy();
+        pageManagerRef.current = null;
       }
       glassesListPageRef.current = null;
       setStatus("Glasses app closed");

@@ -45,9 +45,11 @@ export class FileListPage extends BasePage {
   private static readonly ID_HEADER_BATT = 2;
   private static readonly ID_BODY = 3;
   private static readonly ID_HEADER_MODE = 4;
-  // OSコンテキストメニュー項目ID（表示対象切替／並び順切替）
+  // OSコンテキストメニュー項目ID（表示対象切替／並び順切替／表示モード切替）
   private static readonly MENU_ITEM_TOGGLE_SOURCE = 1;
   private static readonly MENU_ITEM_TOGGLE_SORT = 2;
+  private static readonly MENU_ITEM_TO_LIST = 3;
+  private static readonly MENU_ITEM_TO_1LINE = 4;
 
 
   constructor(files: GoogleFile[], onFileSelected: (file: GoogleFile) => Promise<string>, initialFileId?: string, onRefreshFiles?: () => Promise<GoogleFile[]>, options?: FileListPageOptions) {
@@ -240,11 +242,16 @@ export class FileListPage extends BasePage {
   render(): PageRenderResult {
     return {
       containerTotalNum: 4,
-      // 長押しで開くOSコンテキストメニューに表示対象切替と並び順切替を登録する。
-      // ラベルは32バイト上限のため英語のみ。並び順は切り替え先を表示し、
-      // 選択で最近順⇔名前順をトグルする。切替後は再描画でラベルも入れ替わる。
+      // 長押しで開くOSコンテキストメニュー。ラベルは32バイト上限のため英語のみで、
+      // すべて切り替え先を表示する。通常表示では表示モード/表示対象/並び順切替、
+      // 1行表示では表示モード切替だけを出す（ダブルタップは終了確認のため）。
+      // 画面オフはOSメニューの項目を使うため、アプリ側の消灯モードは持たない。
       menuObject: new MenuContainerProperty({
-        menuItems: [
+        menuItems: this.viewMode === GlassViewMode.NORMAL ? [
+          new MenuItemProperty({
+            itemName: "To 1Line",
+            itemID: FileListPage.MENU_ITEM_TO_1LINE,
+          }),
           new MenuItemProperty({
             itemName: this.source === 'local' ? "To Google Drive" : "To Local",
             itemID: FileListPage.MENU_ITEM_TOGGLE_SOURCE,
@@ -252,6 +259,11 @@ export class FileListPage extends BasePage {
           new MenuItemProperty({
             itemName: FileListPage.isSortByRecent() ? "Sort by Name" : "Sort by Recent",
             itemID: FileListPage.MENU_ITEM_TOGGLE_SORT,
+          }),
+        ] : [
+          new MenuItemProperty({
+            itemName: "To List",
+            itemID: FileListPage.MENU_ITEM_TO_LIST,
           }),
         ],
       }),
@@ -505,8 +517,16 @@ export class FileListPage extends BasePage {
     await this.navigate(readerPage);
   }
 
-  // OSコンテキストメニューの項目選択（表示対象切替／並び順切替）
+  // OSコンテキストメニューの項目選択（表示対象切替／並び順切替／表示モード切替）
   async onMenuItemClick(itemID: number) {
+    // 表示モード切替は通常/1行のどちらの表示からでも受け付ける
+    if (itemID === FileListPage.MENU_ITEM_TO_LIST) {
+      await this.requestViewMode(GlassViewMode.NORMAL);
+      return;
+    } else if (itemID === FileListPage.MENU_ITEM_TO_1LINE) {
+      await this.requestViewMode(GlassViewMode.AR);
+      return;
+    }
     if (this.viewMode !== GlassViewMode.NORMAL) return;
     if (itemID === FileListPage.MENU_ITEM_TOGGLE_SOURCE) {
       if (!this.onToggleSource) return;

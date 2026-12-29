@@ -28,6 +28,7 @@ export abstract class BasePage {
   protected navigate!: (page: BasePage) => Promise<boolean>;
   protected refreshBattery!: (force?: boolean) => Promise<number>;
   protected notifySettingsChanged!: (key: string, value: string) => void;
+  protected requestViewMode!: (mode: GlassViewMode) => Promise<void>;
   public get isAutoMode(): boolean { return storageGet('g_auto_enabled') === 'true'; }
 
 
@@ -35,12 +36,14 @@ export abstract class BasePage {
     navigate: (page: BasePage) => Promise<boolean>,
     bridge: EvenAppBridge,
     refreshBattery: (force?: boolean) => Promise<number>,
-    notifySettingsChanged: (key: string, value: string) => void
+    notifySettingsChanged: (key: string, value: string) => void,
+    requestViewMode: (mode: GlassViewMode) => Promise<void>
   ) {
     this.navigate = navigate;
     this.bridge = bridge;
     this.refreshBattery = refreshBattery;
     this.notifySettingsChanged = notifySettingsChanged;
+    this.requestViewMode = requestViewMode;
   }
 
   onDeactivate() {
@@ -116,8 +119,7 @@ export abstract class BasePage {
 
 export enum GlassViewMode {
   NORMAL = "NORMAL", // Based on current page (Reader or FileList)
-  AR = "AR",         // AR mode (First line only)
-  HIDDEN = "HIDDEN"  // Hidden mode (Blank)
+  AR = "AR"          // AR mode (First line only)
 }
 
 export class PageManager {
@@ -131,14 +133,19 @@ export class PageManager {
   private autoUpdateTimer: any = null;
   private silentAudio: HTMLAudioElement | null = null;
   private lastTickTime: number = 0;
-  // Track all setTimeout IDs for cleanup on HIDDEN mode
+  // Track all setTimeout IDs for cleanup on destroy
   private pendingTimeouts: ReturnType<typeof setTimeout>[] = [];
 
 
-  constructor(bridge: EvenAppBridge, onStatusUpdate?: (status: string) => void, onSettingsChanged?: (key: string, value: string) => void) {
+  private startupAlreadyCreated: boolean;
+
+  constructor(bridge: EvenAppBridge, onStatusUpdate?: (status: string) => void, onSettingsChanged?: (key: string, value: string) => void, startupAlreadyCreated: boolean = false) {
     this.bridge = bridge;
     this.onStatusUpdate = onStatusUpdate;
     this.onSettingsChanged = onSettingsChanged;
+    // 起動直後の開始表示でcreateStartUpPageContainer済みなら、
+    // 初回ページはrebuildで描く（createは起動時に一度だけ）。
+    this.startupAlreadyCreated = startupAlreadyCreated;
   }
 
   async refreshBattery(force: boolean = false): Promise<number> {
@@ -176,12 +183,15 @@ export class PageManager {
     }
 
     // Restore saved view mode
-    let savedMode = storageGet('g_glass_view_mode') as GlassViewMode;
-    if (savedMode === GlassViewMode.HIDDEN) {
-      savedMode = GlassViewMode.AR; // Start in 1-line mode if closed in hidden mode
-    }
-    if (savedMode && Object.values(GlassViewMode).includes(savedMode)) {
-      this.viewMode = savedMode;
+    // 旧版の消灯モード(HIDDEN)が保存されている場合は一覧表示へ戻す
+    // （画面オフはOSメニューの項目を使うため、アプリ側の消灯モードは廃止）。
+    const savedMode = storageGet('g_glass_view_mode');
+    if (savedMode === 'HIDDEN') {
+      this.viewMode = GlassViewMode.NORMAL;
+      storageSet('g_glass_view_mode', this.viewMode);
+      console.log('[PageManager] Saved HIDDEN mode found; falling back to list view');
+    } else if (savedMode && Object.values(GlassViewMode).includes(savedMode as GlassViewMode)) {
+      this.viewMode = savedMode as GlassViewMode;
       console.log(`[PageManager] Restored viewMode: ${this.viewMode}`);
     }
 
@@ -233,8 +243,6 @@ export class PageManager {
           return;
         }
 
-        if (this.viewMode === GlassViewMode.HIDDEN) return;
-
         if (isLongPress) {
           if (this.viewMode === GlassViewMode.NORMAL) {
             await this.currentPage?.onLongPress(ev);
@@ -277,9 +285,9 @@ export class PageManager {
         ?? (event as any).menuItemClickEvent?.Item_ID
         ?? (event as any).jsonData?.menuItemClickEvent?.itemID;
       if (typeof menuItemID === 'number') {
-        if (this.viewMode === GlassViewMode.NORMAL) {
-          await this.currentPage?.onMenuItemClick(menuItemID);
-        }
+        // 1行モードでも表示切替メニューを受け付ける。
+        // 項目ごとの可否は各ページ側で判定する。
+        await this.currentPage?.onMenuItemClick(menuItemID);
         return;
       }
 
@@ -295,8 +303,16 @@ export class PageManager {
     return this.load(initialPage, true);
   }
 
+  // ダブルタップの設計（Even Hub審査要件に合わせた形）:
+  // - 本文表示: ファイル一覧へ戻る
+  // - ダイアログ（続き確認/表示対象メニュー）: 一覧へ戻る
+  // - ファイル一覧（通常/1行）・読み込み中などルート画面:
+  //   OSの終了確認を出す。表示モード切替はOSメニュー側で行う。
   private async handleGlobalDoubleClick() {
-    if (!this.currentPage) return;
+    if (!this.currentPage) {
+      await this.bridge.shutDownPageContainer(1);
+      return;
+    }
 
     if (this.currentPage.pageType === "ReaderPage") {
       // From ReaderPage, always go back to list (Normal mode)
@@ -306,26 +322,23 @@ export class PageManager {
       || this.currentPage.pageType === "SourceMenuPage") {
       // From dialog pages, handle double click to go back to list
       await this.currentPage.onDoubleClick({});
-    } else if (this.currentPage.pageType === "FileListPage") {
-      // On FileListPage, cycle: NORMAL -> AR -> HIDDEN -> NORMAL
-      if (this.viewMode === GlassViewMode.NORMAL) {
-        this.viewMode = GlassViewMode.AR;
-      } else if (this.viewMode === GlassViewMode.AR) {
-        this.viewMode = GlassViewMode.HIDDEN;
-      } else {
-        this.viewMode = GlassViewMode.NORMAL;
-      }
-      storageSet('g_glass_view_mode', this.viewMode);
-      await this.renderCurrentMode();
+    } else {
+      // ルート画面ではOS終了確認を出す（黙って終わらない/何もしないは審査で不可）
+      await this.bridge.shutDownPageContainer(1);
+      return;
     }
 
     this.updateStatus();
     await this.refreshAutoUpdate();
+  }
 
-    // HIDDEN モードへ遷移した際は、残存するタイマーを全てクリアしてバッテリー消費を最小化する
-    if (this.viewMode === GlassViewMode.HIDDEN) {
-      this.clearAllPendingTimers();
-    }
+  /** OSメニューからの表示モード切替（通常/1行） */
+  private async applyViewMode(mode: GlassViewMode) {
+    this.viewMode = mode;
+    storageSet('g_glass_view_mode', this.viewMode);
+    await this.renderCurrentMode();
+    this.updateStatus();
+    await this.refreshAutoUpdate();
   }
 
 
@@ -341,8 +354,6 @@ export class PageManager {
 
     if (this.viewMode === GlassViewMode.AR) {
       status += " (1Line)";
-    } else if (this.viewMode === GlassViewMode.HIDDEN) {
-      status += " (Hidden)";
     }
 
     this.onStatusUpdate(status);
@@ -351,8 +362,7 @@ export class PageManager {
   private applyViewModeFilter(rendered: PageRenderResult): PageRenderResult {
     if (this.viewMode === GlassViewMode.NORMAL) return rendered;
 
-    // AR/HIDDENではカスタムメニューを出さない（省略＝クリア）
-    rendered.menuObject = undefined;
+    // ARでも表示切替メニューは残す（To Listで戻れるように）
 
     if (this.viewMode === GlassViewMode.AR) {
       // Keep ONLY the header containers (Main header, Battery, Mode, Cache)
@@ -378,22 +388,6 @@ export class PageManager {
       rendered.listObject = [];
       rendered.imageObject = [];
       rendered.containerTotalNum = rendered.textObject?.length || 0;
-    } else if (this.viewMode === GlassViewMode.HIDDEN) {
-      // Must keep 1 container for evenHub to capture double tap
-      rendered.textObject = [{
-        xPosition: 0,
-        yPosition: 0,
-        width: 1,
-        height: 1,
-        borderWidth: 0,
-        containerID: 99,
-        containerName: "hidden-pad",
-        isEventCapture: 1,
-        content: "",
-      }];
-      rendered.listObject = [];
-      rendered.imageObject = [];
-      rendered.containerTotalNum = 1;
     }
     return rendered;
   }
@@ -431,7 +425,8 @@ export class PageManager {
         if (this.onSettingsChanged) {
           this.onSettingsChanged(key, value);
         }
-      }
+      },
+      (mode) => this.applyViewMode(mode)
     );
 
     this.updateStatus();
@@ -439,15 +434,27 @@ export class PageManager {
     const rendered = this.applyViewModeFilter(page.render());
 
     if (isInitial) {
-      const result = await this.bridge.createStartUpPageContainer(
-        new CreateStartUpPageContainer(rendered)
-      );
-
-      if (result === StartUpPageCreateResult.success) {
+      // 開始表示で起動コンテナ作成済みならrebuildで初回ページを描く。
+      // 未作成ならcreateし、作成済み等の理由で失敗したらrebuildへ落とす。
+      let success = false;
+      if (this.startupAlreadyCreated) {
+        success = await this.bridge.rebuildPageContainer(new RebuildPageContainer(rendered));
+      } else {
+        const result = await this.bridge.createStartUpPageContainer(
+          new CreateStartUpPageContainer(rendered)
+        );
+        success = result === StartUpPageCreateResult.success;
+        if (!success) {
+          success = await this.bridge.rebuildPageContainer(new RebuildPageContainer(rendered));
+        }
+      }
+      if (success) {
+        this.startupAlreadyCreated = true;
+        await new Promise(resolve => setTimeout(() => { resolve(undefined); }, 200));
         await page.afterRender();
         await this.refreshAutoUpdate();
       }
-      return result === StartUpPageCreateResult.success;
+      return success;
 
     } else {
       await this.bridge.rebuildPageContainer(new RebuildPageContainer(rendered));
@@ -470,7 +477,7 @@ export class PageManager {
   }
 
   private async refreshAutoUpdate() {
-    if (this.viewMode === GlassViewMode.HIDDEN || storageGet('g_auto_enabled') !== 'true') {
+    if (storageGet('g_auto_enabled') !== 'true') {
       this.stopAutoUpdate();
     } else {
       this.startAutoUpdate();
@@ -509,22 +516,6 @@ export class PageManager {
       this.autoUpdateTimer = null;
     }
     this.stopBackgroundMode();
-  }
-
-  /** 消灯モード(HIDDEN)遷移時に、残存している全setTimeoutをクリアしてバッテリー消費を最小化する */
-  private clearAllPendingTimers() {
-    console.log("[PageManager] 🌙 HIDDEN mode: clearing " + this.pendingTimeouts.length + " pending setTimeout(s). ids:" + JSON.stringify(this.pendingTimeouts));
-    for (const id of this.pendingTimeouts) {
-      clearTimeout(id);
-    }
-    this.pendingTimeouts = [];
-    // autoUpdateTimer も念のため再確認してクリア
-    if (this.autoUpdateTimer) {
-      console.log("[PageManager] 🌙 HIDDEN mode: also clearing autoUpdateTimer id:" + this.autoUpdateTimer);
-      clearInterval(this.autoUpdateTimer);
-      this.autoUpdateTimer = null;
-    }
-    console.log("[PageManager] 🌙 HIDDEN mode: all timers cleared.");
   }
 
   private startBackgroundMode() {

@@ -152,18 +152,17 @@ The following steps are for Google Drive integration. To use Local Documents onl
 - Each card has a download icon at its right end. It saves the document text as a UTF-8 .txt file; where file saving is unavailable, the full text is copied to the clipboard with a dialog.
 - Shows the read percentage for each document (when Cache mode is enabled, or when the Resume Reading Prompt is enabled).
 - Tap a document to transition to the "Content View".
-- **On Glasses**: Double-tap to cycle through modes:
-  - **Normal Mode**: Shows document list (*1).
-  - **One-Line Mode**: Shows only the top line of the screen (*1).
-  - **Screen-Off Mode**: Hides the entire screen (*2).
+- **On Glasses**: Double-tap on the document list (including One-Line display) or on the startup prompt shows the OS exit confirmation. Switch display modes from the glasses menu instead:
+  - **To 1Line**: Shows only the top line of the screen (*1).
+  - **To List**: Returns to the document list (*1).
+  - To turn the screen off, use the screen-off item in the OS menu (tap, then long-press). The app has no screen-off mode of its own.
 
 ### 4.4 Document List (Glasses HUD Display)
 - (*1) In these modes, the top line shows the document source (`G` for Google Drive / `L` for Local Documents), current time, status (M/A/M:lck), cache status (C:On / NC:Off), and glasses battery level.
-- Open the glasses menu from the document list to switch the source with **To Google Drive** / **To Local** and the sort order with **Sort by Recent** / **Sort by Name**. Each item shows the destination and stays in sync with the phone list and settings.
+- Open the glasses menu from the document list to switch the display mode with **To 1Line** / **To List**, the source with **To Google Drive** / **To Local**, and the sort order with **Sort by Name** / **Sort by Recent**. Each item shows the destination and stays in sync with the phone list and settings. In One-Line display the menu offers **To List** so you can return to the list.
 - **One-Line Mode actions**:
   - **Single Tap**: Refreshes the display (Time, Battery). (Auto-updates periodically in Auto mode; only on interaction in Manual mode).
   - **Scroll Up/Down**: Toggles between Manual and Auto mode (only if "Allow Auto Mode" is enabled on the smartphone). If "M:lck" is displayed, the mode is locked to Manual.
-- (*2) Screen-Off mode allows for a seamless reading experience by keeping the app running in the background. **Note:** Staying in this mode may increase battery consumption compared to when the app is completely closed.
 
 ### 4.5 Content View Screen
 - Scrolls to a point near where you last finished reading.
@@ -279,6 +278,7 @@ Deploy the Cloudflare PWA first, verify it with the currently published EvenHub 
 - **2026/05/23**: Added a feature that displays the name of the file being loaded in the background of the “Resume Reading Prompt” dialog. Added a feature to close the dialog with a double-tap.
 - **2026/05/31**: Added notes regarding token expiration to the README.
 - **2026/08/05**: Added an option to sort the document list by "Last Used Time" in descending order. The default setting is disabled (if disabled, the documents are sorted by name).
+- **2026/12/29**: The glasses now show a startup prompt ("Docs Reader started. Please continue on phone." / Japanese) immediately on launch, before Google sign-in, so the glasses are never blank on startup. Double-tap behavior was also aligned with the Even Hub review requirement: double-tap in the content view returns to the document list, while double-tap on the document list (including One-Line display) or the startup prompt shows the OS exit confirmation. Display-mode switching moved to the glasses menu (**To 1Line** / **To List**), and the app's own screen-off mode was removed in favor of the OS menu's screen-off item.
 - **2026/12/28**: Added Local Documents that work without Google login (create, upload, swipe to edit/delete, and download as .txt), Google Drive/Local source switching, sort-order switching from the phone list and glasses menu, and a dashboard widget showing the last text read on glasses. Settings, reading positions, cache, and local documents now persist through Even Hub SDK storage with browser storage as a fallback. Updated the Even Hub SDK.
 
 ---
@@ -426,18 +426,17 @@ Deploy the Cloudflare PWA first, verify it with the currently published EvenHub 
 - 各カード右端のダウンロードアイコンで、本文をUTF-8の.txtファイルとして保存できます。ファイル保存ができない環境では、代替として本文全体をクリップボードへコピーし、ダイアログでお知らせします。
 - 既読割合（%）が表示されます（キャッシュモード有効時、または「Resume Reading Prompt」有効時）。
 - ドキュメントをタップすると「本文表示」画面へ遷移します。
-- **グラス側操作**: ダブルタップするたびに以下のモードを切り替えます。
-  - **通常モード**: Googleドキュメント一覧を表示 (*1)
-  - **1行モード**: 画面上部1行のみを表示 (*1)
-  - **消灯モード**: 画面全体を非表示にする (*2)
+- **グラス側操作**: ドキュメント一覧（1行モード含む）や開始表示でダブルタップすると、OSの終了確認が表示されます。表示モードの切り替えはグラスメニューから行います。
+  - **To 1Line**: 画面上部1行のみを表示 (*1)
+  - **To List**: ドキュメント一覧へ戻る (*1)
+  - 画面オフはOSメニュー（タップ＆ロングタップ）の画面オフ項目を使ってください。アプリ側の消灯モードはありません。
 
 ### 4.4 「Document List」画面のグラス表示
 - (*1) では1行目に表示対象（Googleドライブは `G`、アプリ内ドキュメントは `L`）、現在日時、モード(M/A/M:lck)、キャッシュ状態(C:ON / NC:OFF)、グラスバッテリー残量が表示されます。
-- ドキュメント一覧でグラスメニューを開くと、**To Google Drive**／**To Local** で表示対象を、**Sort by Recent**／**Sort by Name** で並び順を切り替えられます。各項目は切り替え先を示し、スマホ一覧や設定と連動します。
+- ドキュメント一覧でグラスメニューを開くと、**To 1Line**／**To List** で表示モードを、**To Google Drive**／**To Local** で表示対象を、**Sort by Name**／**Sort by Recent** で並び順を切り替えられます。各項目は切り替え先を示し、スマホ一覧や設定と連動します。1行モードでは **To List** が出るため、一覧へ戻れます。
 - **1行モードでのアクション**:
   - **シングルタップ**: 画面更新（日時・バッテリー）。自動モードでは定期更新されます。
   - **上下スクロール**: 手動(M)と自動(A)モードの切替（スマホ側で Auto Mode が許可されている場合のみ）。「M:lck」と表示されている場合は、手動から切り替えることはできません。
-- (*2) 消灯モードにより、アプリを常時起動したままシームレスに読書へ復帰できます。 **※注意:** アプリが起動し続けるため、完全に終了している状態と比較するとバッテリー消費量が増加する可能性があります。
 
 ### 4.5 「本文表示」画面
 - 最後に読み終えた箇所付近までスクロールします。
@@ -561,6 +560,7 @@ npm run pack
 - **2026/05/23**: 「Resume Reading Prompt」のダイアログ背景に読み込み中ファイル名を表示。ダブルタップでダイアログを閉じる機能を追加。
 - **2026/05/31**: READMEにトークン有効期限に関する注意書きを追加。
 - **2026/08/05**: ドキュメントリストの表示順を「最終使用日時」順にするオプションを追加。デフォルトはドキュメント名順。
+- **2026/12/29**: 起動直後、Googleサインインより前にグラスへ開始表示（「Docs Reader started. Please continue on phone.」／日本語）を出すようにし、起動時にグラスが空白にならないようにしました。あわせてダブルタップの挙動をEven Hub審査要件に合わせ、本文表示ではドキュメント一覧へ戻り、ドキュメント一覧（1行モード含む）や開始表示ではOSの終了確認を表示するようにしました。表示モード切替はグラスメニュー（**To 1Line**／**To List**）へ移し、アプリ側の消灯モードはOSメニューの画面オフ項目に任せる形で廃止しました。
 - **2026/12/28**: Googleログインなしで使えるアプリ内ドキュメント（新規作成・アップロード・スワイプ編集／削除・.txtダウンロード）、Googleドライブ／アプリ内の表示対象切替、スマホ一覧とグラスメニューからの並び順切替、最後にグラスで読んだテキストを表示するダッシュボードウィジェットを追加。設定・既読位置・キャッシュ・アプリ内ドキュメントをEven Hub SDK保存へ永続化し、ブラウザ保存をフォールバックとして残す形に移行。Even Hub SDKを更新。
 
 ---
