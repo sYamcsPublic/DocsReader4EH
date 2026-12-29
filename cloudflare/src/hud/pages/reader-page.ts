@@ -275,7 +275,8 @@ export class ReaderPage extends BasePage {
     // M:lck when phone has not allowed Auto Mode
     const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
     if (!isAutoAllowed) return "M:lck";
-    if (!ReaderPage.isAutoMode) return "M";
+    // メニュー／1行表示スクロール切替は保存値を直接変えるため、表示も保存値で判定する
+    if (storageGet('g_auto_enabled') !== 'true') return "M";
     return `A:${this.remainingSeconds}s`;
   }
 
@@ -442,7 +443,7 @@ export class ReaderPage extends BasePage {
 
 
   async onScrollUp() {
-    // In AR mode, scroll toggles the scroll mode
+    // 1行表示での上下スクロールでも自動/手動を切り替える（メニュー先頭と併用）。
     if (this.viewMode === GlassViewMode.AR) {
       await this.toggleModeAndRefresh();
       return;
@@ -463,7 +464,7 @@ export class ReaderPage extends BasePage {
   }
 
   async onScrollDown() {
-    // In AR mode, scroll toggles the scroll mode
+    // 1行表示での上下スクロールでも自動/手動を切り替える（メニュー先頭と併用）。
     if (this.viewMode === GlassViewMode.AR) {
       await this.toggleModeAndRefresh();
       return;
@@ -538,24 +539,31 @@ export class ReaderPage extends BasePage {
   }
 
 
+  // 1行表示での上下スクロールによる自動/手動切替。
+  // スマホ側でAuto Mode未許可（M:lck）の間は切り替えず、表示更新だけ行う。
   private async toggleModeAndRefresh() {
-    // Cannot toggle if phone has not allowed Auto Mode
     const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
     if (!isAutoAllowed) {
       await this.updateDisplay();
       return;
     }
-
-    const nextMode = !ReaderPage.isAutoMode;
+    // メニュー切替と食い違わないよう、保存値を正として反転する
+    const nextMode = storageGet('g_auto_enabled') !== 'true';
     storageSet('g_auto_enabled', nextMode.toString());
     this.notifySettingsChanged('g_auto_enabled', nextMode.toString());
+    this.onAutoScrollToggled(nextMode);
+    await this.updateDisplay();
+    // メニューラベル（切り替え先）を追従させるため再描画する
+    await this.requestRerender();
+  }
 
-    ReaderPage.isAutoMode = nextMode;
-    if (nextMode) {
+  // 自動スクロールへ切り替えた直後は、カウントダウンを最初から数える
+  onAutoScrollToggled(enabled: boolean) {
+    ReaderPage.isAutoMode = enabled;
+    if (enabled) {
       this.remainingSeconds = ReaderPage.autoScrollSpeed;
       this.lastTickTime = Date.now();
     }
-    await this.updateDisplay();
   }
 
 

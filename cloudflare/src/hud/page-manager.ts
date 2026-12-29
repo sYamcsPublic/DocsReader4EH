@@ -1,6 +1,8 @@
 import {
   CreateStartUpPageContainer,
   type EvenAppBridge,
+  MenuContainerProperty,
+  MenuItemProperty,
   OsEventTypeList,
   StartUpPageCreateResult,
   RebuildPageContainer,
@@ -29,6 +31,8 @@ export abstract class BasePage {
   protected refreshBattery!: (force?: boolean) => Promise<number>;
   protected notifySettingsChanged!: (key: string, value: string) => void;
   protected requestViewMode!: (mode: GlassViewMode) => Promise<void>;
+  // 現在のページを再描画する（メニューラベル等を最新状態へ追従させる）
+  protected requestRerender!: () => Promise<void>;
   public get isAutoMode(): boolean { return storageGet('g_auto_enabled') === 'true'; }
 
 
@@ -37,13 +41,15 @@ export abstract class BasePage {
     bridge: EvenAppBridge,
     refreshBattery: (force?: boolean) => Promise<number>,
     notifySettingsChanged: (key: string, value: string) => void,
-    requestViewMode: (mode: GlassViewMode) => Promise<void>
+    requestViewMode: (mode: GlassViewMode) => Promise<void>,
+    requestRerender: () => Promise<void>
   ) {
     this.navigate = navigate;
     this.bridge = bridge;
     this.refreshBattery = refreshBattery;
     this.notifySettingsChanged = notifySettingsChanged;
     this.requestViewMode = requestViewMode;
+    this.requestRerender = requestRerender;
   }
 
   onDeactivate() {
@@ -62,6 +68,8 @@ export abstract class BasePage {
   onDoubleClick(_event: any) { }
   onLongPress(_event: any) { }
   onMenuItemClick(_itemID: number) { }
+  // 自動スクロール切替（メニュー／1行表示スクロール）後のページ固有処理（カウントダウン再設定等）
+  onAutoScrollToggled(_enabled: boolean) { }
 
   // New: specific update for battery
   async onBatteryUpdate(_level: number): Promise<void> { }
@@ -138,6 +146,52 @@ export class PageManager {
 
 
   private startupAlreadyCreated: boolean;
+
+  // 全画面共通メニュー項目ID（各ページの項目ID 1〜4と重ならない値）
+  private static readonly MENU_ITEM_TOGGLE_AUTO_SCROLL = 10;
+
+  /**
+   * 自動スクロール切替をメニュー先頭へ足す。
+   * 文言は切り替え先を示す。スマホ側でAuto Mode未許可（M:lck）の間は
+   * 切り替えられないことを文言で示し、選択しても状態は変えない。
+   */
+  private withAutoScrollMenu(rendered: PageRenderResult): PageRenderResult {
+    const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
+    const isAutoActive = storageGet('g_auto_enabled') === 'true';
+    const itemName = !isAutoAllowed
+      ? "Auto Scroll: Locked"
+      : (isAutoActive ? "To Manual Scroll" : "To Auto Scroll");
+    const existingItems = rendered.menuObject?.menuItems ?? [];
+    rendered.menuObject = new MenuContainerProperty({
+      menuItems: [
+        new MenuItemProperty({
+          itemName,
+          itemID: PageManager.MENU_ITEM_TOGGLE_AUTO_SCROLL,
+        }),
+        ...existingItems,
+      ],
+    });
+    return rendered;
+  }
+
+  /** メニューからの自動/手動スクロール切替（全画面共通） */
+  private async toggleAutoScrollFromMenu() {
+    const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
+    if (!isAutoAllowed) {
+      // M:lck: 状態は変えず、表示だけ更新してロック中であることを確認できるようにする
+      await this.currentPage?.updateDisplay(true);
+      return;
+    }
+    const next = storageGet('g_auto_enabled') !== 'true';
+    storageSet('g_auto_enabled', next.toString());
+    this.currentPage?.onAutoScrollToggled(next);
+    if (this.onSettingsChanged) {
+      this.onSettingsChanged('g_auto_enabled', next.toString());
+    }
+    await this.refreshAutoUpdate();
+    // メニューラベル（切り替え先）とヘッダーのM/A表示を更新する
+    await this.renderCurrentMode();
+  }
 
   constructor(bridge: EvenAppBridge, onStatusUpdate?: (status: string) => void, onSettingsChanged?: (key: string, value: string) => void, startupAlreadyCreated: boolean = false) {
     this.bridge = bridge;
@@ -285,6 +339,11 @@ export class PageManager {
         ?? (event as any).menuItemClickEvent?.Item_ID
         ?? (event as any).jsonData?.menuItemClickEvent?.itemID;
       if (typeof menuItemID === 'number') {
+        // 自動スクロール切替は全画面共通でPageManagerが処理する。
+        if (menuItemID === PageManager.MENU_ITEM_TOGGLE_AUTO_SCROLL) {
+          await this.toggleAutoScrollFromMenu();
+          return;
+        }
         // 1行モードでも表示切替メニューを受け付ける。
         // 項目ごとの可否は各ページ側で判定する。
         await this.currentPage?.onMenuItemClick(menuItemID);
@@ -395,7 +454,8 @@ export class PageManager {
   private async renderCurrentMode() {
     if (!this.currentPage) return;
     this.currentPage.viewMode = this.viewMode;
-    const rendered = this.applyViewModeFilter(this.currentPage.render());
+    const rendered = this.withAutoScrollMenu(
+      this.applyViewModeFilter(this.currentPage.render()));
 
     await this.bridge.rebuildPageContainer(new RebuildPageContainer(rendered));
     await new Promise<void>(resolve => {
@@ -426,12 +486,14 @@ export class PageManager {
           this.onSettingsChanged(key, value);
         }
       },
-      (mode) => this.applyViewMode(mode)
+      (mode) => this.applyViewMode(mode),
+      () => this.rerenderCurrent()
     );
 
     this.updateStatus();
 
-    const rendered = this.applyViewModeFilter(page.render());
+    const rendered = this.withAutoScrollMenu(
+      this.applyViewModeFilter(page.render()));
 
     if (isInitial) {
       // 開始表示で起動コンテナ作成済みならrebuildで初回ページを描く。

@@ -186,7 +186,8 @@ export class FileListPage extends BasePage {
 
   private getModeText(): string {
     // g_auto_allowed: phone-level permission ("Enable Auto Mode" setting)
-    // g_auto_enabled: current glasses auto state (toggled by glasses scroll)
+    // g_auto_enabled: current glasses auto state (toggled from the glasses menu
+    // or by scrolling up/down in One-Line display)
     const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
     const isAutoActive = storageGet('g_auto_enabled') === 'true';
 
@@ -243,8 +244,9 @@ export class FileListPage extends BasePage {
     return {
       containerTotalNum: 4,
       // 長押しで開くOSコンテキストメニュー。ラベルは32バイト上限のため英語のみで、
-      // すべて切り替え先を表示する。通常表示では表示モード/表示対象/並び順切替、
-      // 1行表示では表示モード切替だけを出す（ダブルタップは終了確認のため）。
+      // すべて切り替え先を表示する。先頭の自動スクロール切替はPageManagerが足す。
+      // 通常表示では表示モード/表示対象/並び順切替、
+      // 1行表示では表示モード切替を出す（ダブルタップは終了確認のため）。
       // 画面オフはOSメニューの項目を使うため、アプリ側の消灯モードは持たない。
       menuObject: new MenuContainerProperty({
         menuItems: this.viewMode === GlassViewMode.NORMAL ? [
@@ -410,21 +412,27 @@ export class FileListPage extends BasePage {
   }
 
 
+  // 1行表示での上下スクロールによる自動/手動切替。
+  // スマホ側でAuto Mode未許可（M:lck）の間は切り替えず、表示更新だけ行う。
+  private async toggleAutoScrollByScroll() {
+    const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
+    if (!isAutoAllowed) {
+      await this.updateDisplay(true);
+      return;
+    }
+    const next = storageGet('g_auto_enabled') !== 'true';
+    storageSet('g_auto_enabled', next.toString());
+    this.notifySettingsChanged('g_auto_enabled', next.toString());
+    await this.updateDisplay(true);
+    // メニューラベル（切り替え先）を追従させるため再描画する
+    await this.requestRerender();
+  }
+
   async onScrollDown() {
 
-    // In AR mode, scroll toggles the auto mode (only if phone allows it)
+    // 1行表示での上下スクロールでも自動/手動を切り替える（メニュー先頭と併用）。
     if (this.viewMode === GlassViewMode.AR) {
-      const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
-      if (!isAutoAllowed) {
-        // M:lck - cannot toggle; just refresh the display to confirm state
-        await this.updateDisplay(true);
-        return;
-      }
-      const isAutoActive = storageGet('g_auto_enabled') === 'true';
-      const next = !isAutoActive;
-      storageSet('g_auto_enabled', next.toString());
-      this.notifySettingsChanged('g_auto_enabled', next.toString());
-      await this.updateDisplay(true);
+      await this.toggleAutoScrollByScroll();
       return;
     }
 
@@ -442,19 +450,9 @@ export class FileListPage extends BasePage {
   }
 
   async onScrollUp() {
-    // In AR mode, scroll toggles the auto mode (only if phone allows it)
+    // 1行表示での上下スクロールでも自動/手動を切り替える（メニュー先頭と併用）。
     if (this.viewMode === GlassViewMode.AR) {
-      const isAutoAllowed = storageGet('g_auto_allowed') === 'true';
-      if (!isAutoAllowed) {
-        // M:lck - cannot toggle; just refresh the display to confirm state
-        await this.updateDisplay(true);
-        return;
-      }
-      const isAutoActive = storageGet('g_auto_enabled') === 'true';
-      const next = !isAutoActive;
-      storageSet('g_auto_enabled', next.toString());
-      this.notifySettingsChanged('g_auto_enabled', next.toString());
-      await this.updateDisplay(true);
+      await this.toggleAutoScrollByScroll();
       return;
     }
 

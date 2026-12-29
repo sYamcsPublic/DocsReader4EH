@@ -159,15 +159,15 @@ The following steps are for Google Drive integration. To use Local Documents onl
 
 ### 4.4 Document List (Glasses HUD Display)
 - (*1) In these modes, the top line shows the document source (`G` for Google Drive / `L` for Local Documents), current time, status (M/A/M:lck), cache status (C:On / NC:Off), and glasses battery level.
-- Open the glasses menu from the document list to switch the display mode with **To 1Line** / **To List**, the source with **To Google Drive** / **To Local**, and the sort order with **Sort by Name** / **Sort by Recent**. Each item shows the destination and stays in sync with the phone list and settings. In One-Line display the menu offers **To List** so you can return to the list.
+- The glasses menu is available on every screen (document list, One-Line display, content view, and dialogs). Its first item switches auto/manual scrolling with **To Auto Scroll** / **To Manual Scroll**; if Auto Mode is not allowed on the phone it shows **Auto Scroll: Locked** and cannot be switched ("M:lck"). From the document list you can also switch the display mode with **To 1Line** / **To List**, the source with **To Google Drive** / **To Local**, and the sort order with **Sort by Name** / **Sort by Recent**. Each item shows the destination and stays in sync with the phone list and settings. In One-Line display the menu also offers **To List** so you can return to the list.
 - **One-Line Mode actions**:
   - **Single Tap**: Refreshes the display (Time, Battery). (Auto-updates periodically in Auto mode; only on interaction in Manual mode).
-  - **Scroll Up/Down**: Toggles between Manual and Auto mode (only if "Allow Auto Mode" is enabled on the smartphone). If "M:lck" is displayed, the mode is locked to Manual.
+  - **Scroll Up/Down**: Toggles between Manual and Auto mode (only if "Allow Auto Mode" is enabled on the smartphone). If "M:lck" is displayed, the mode is locked to Manual. You can also switch from the first item of the glasses menu (**To Auto Scroll** / **To Manual Scroll**).
 
 ### 4.5 Content View Screen
 - Scrolls to a point near where you last finished reading.
 - **"MANUAL" / "AUTO" Buttons (PWA only)**: Switches between scroll modes.
-- **Auto Scroll**: Displays a countdown until the next scroll.
+- **Auto Scroll**: Displays a countdown until the next scroll. On glasses, switch auto/manual scrolling from the first item of the glasses menu (**To Auto Scroll** / **To Manual Scroll**), or by scrolling up/down in One-Line display.
 - **"PREVIOUS" / "NEXT" Buttons (PWA only)**: Navigates between files. "PREVIOUS" scrolls to the bottom of the previous file; "NEXT" scrolls to the top of the next file.
 - **Scroll Up (Glasses)**: Move to the previous page.
 - **Scroll Down (Glasses)**: Move to the next page.
@@ -278,7 +278,7 @@ Deploy the Cloudflare PWA first, verify it with the currently published EvenHub 
 - **2026/05/23**: Added a feature that displays the name of the file being loaded in the background of the “Resume Reading Prompt” dialog. Added a feature to close the dialog with a double-tap.
 - **2026/05/31**: Added notes regarding token expiration to the README.
 - **2026/08/05**: Added an option to sort the document list by "Last Used Time" in descending order. The default setting is disabled (if disabled, the documents are sorted by name).
-- **2026/12/29**: The glasses now show a startup prompt ("Docs Reader started. Please continue on phone." / Japanese) immediately on launch, before Google sign-in, so the glasses are never blank on startup. Double-tap behavior was also aligned with the Even Hub review requirement: double-tap in the content view returns to the document list, while double-tap on the document list (including One-Line display) or the startup prompt shows the OS exit confirmation. Display-mode switching moved to the glasses menu (**To 1Line** / **To List**), and the app's own screen-off mode was removed in favor of the OS menu's screen-off item.
+- **2026/12/29**: The glasses now show a startup prompt ("Docs Reader started. Please continue on phone." / Japanese) immediately on launch, before Google sign-in, so the glasses are never blank on startup. Double-tap behavior was also aligned with the Even Hub review requirement: double-tap in the content view returns to the document list, while double-tap on the document list (including One-Line display) or the startup prompt shows the OS exit confirmation. Display-mode switching moved to the glasses menu (**To 1Line** / **To List**), and the app's own screen-off mode was removed in favor of the OS menu's screen-off item. Auto/manual scrolling can now also be switched from the first item of the glasses menu on every screen (**To Auto Scroll** / **To Manual Scroll**; **Auto Scroll: Locked** while Auto Mode is not allowed on the phone), in addition to the existing scroll up/down toggle in One-Line display. The dashboard widget's expanded (full-screen) layout was also shifted down (then fine-tuned by 2 px after measuring a device screenshot) so its top and bottom margins match visually.
 - **2026/12/28**: Added Local Documents that work without Google login (create, upload, swipe to edit/delete, and download as .txt), Google Drive/Local source switching, sort-order switching from the phone list and glasses menu, and a dashboard widget showing the last text read on glasses. Settings, reading positions, cache, and local documents now persist through Even Hub SDK storage with browser storage as a fallback. Updated the Even Hub SDK.
 
 ---
@@ -433,15 +433,15 @@ Deploy the Cloudflare PWA first, verify it with the currently published EvenHub 
 
 ### 4.4 「Document List」画面のグラス表示
 - (*1) では1行目に表示対象（Googleドライブは `G`、アプリ内ドキュメントは `L`）、現在日時、モード(M/A/M:lck)、キャッシュ状態(C:ON / NC:OFF)、グラスバッテリー残量が表示されます。
-- ドキュメント一覧でグラスメニューを開くと、**To 1Line**／**To List** で表示モードを、**To Google Drive**／**To Local** で表示対象を、**Sort by Name**／**Sort by Recent** で並び順を切り替えられます。各項目は切り替え先を示し、スマホ一覧や設定と連動します。1行モードでは **To List** が出るため、一覧へ戻れます。
+- グラスメニューは全画面（一覧・1行モード・本文表示・ダイアログ）で開けます。先頭項目で自動／手動スクロールを **To Auto Scroll**／**To Manual Scroll** で切り替えられます。スマホ側でAuto Modeが未許可の間は **Auto Scroll: Locked** と表示され、切り替えできません（「M:lck」）。ドキュメント一覧ではあわせて、**To 1Line**／**To List** で表示モードを、**To Google Drive**／**To Local** で表示対象を、**Sort by Name**／**Sort by Recent** で並び順を切り替えられます。各項目は切り替え先を示し、スマホ一覧や設定と連動します。1行モードでは **To List** も出るため、一覧へ戻れます。
 - **1行モードでのアクション**:
   - **シングルタップ**: 画面更新（日時・バッテリー）。自動モードでは定期更新されます。
-  - **上下スクロール**: 手動(M)と自動(A)モードの切替（スマホ側で Auto Mode が許可されている場合のみ）。「M:lck」と表示されている場合は、手動から切り替えることはできません。
+  - **上下スクロール**: 手動(M)と自動(A)モードの切替（スマホ側で Auto Mode が許可されている場合のみ）。「M:lck」と表示されている場合は、手動から切り替えることはできません。グラスメニュー先頭の **To Auto Scroll**／**To Manual Scroll** からも切り替えられます。
 
 ### 4.5 「本文表示」画面
 - 最後に読み終えた箇所付近までスクロールします。
 - **「MANUAL」「AUTO」ボタン (PWAのみ)**: 手動と自動スクロールを切り替えます。
-- **自動スクロール時**: 次のスクロールまでの秒数をカウントダウン表示します。
+- **自動スクロール時**: 次のスクロールまでの秒数をカウントダウン表示します。グラスでは、グラスメニュー先頭の **To Auto Scroll**／**To Manual Scroll**、または1行モードでの上下スクロールで自動／手動を切り替えられます。
 - **「PREVIOUS」「NEXT」ボタン (PWAのみ)**: 前後のファイルへ移動。前ファイルは最下部、次ファイルは最上段へ移動します。
 - **上スクロール (グラス)**: 前ページへ遷移。
 - **下スクロール (グラス)**: 次ページへ遷移。
@@ -560,7 +560,7 @@ npm run pack
 - **2026/05/23**: 「Resume Reading Prompt」のダイアログ背景に読み込み中ファイル名を表示。ダブルタップでダイアログを閉じる機能を追加。
 - **2026/05/31**: READMEにトークン有効期限に関する注意書きを追加。
 - **2026/08/05**: ドキュメントリストの表示順を「最終使用日時」順にするオプションを追加。デフォルトはドキュメント名順。
-- **2026/12/29**: 起動直後、Googleサインインより前にグラスへ開始表示（「Docs Reader started. Please continue on phone.」／日本語）を出すようにし、起動時にグラスが空白にならないようにしました。あわせてダブルタップの挙動をEven Hub審査要件に合わせ、本文表示ではドキュメント一覧へ戻り、ドキュメント一覧（1行モード含む）や開始表示ではOSの終了確認を表示するようにしました。表示モード切替はグラスメニュー（**To 1Line**／**To List**）へ移し、アプリ側の消灯モードはOSメニューの画面オフ項目に任せる形で廃止しました。
+- **2026/12/29**: 起動直後、Googleサインインより前にグラスへ開始表示（「Docs Reader started. Please continue on phone.」／日本語）を出すようにし、起動時にグラスが空白にならないようにしました。あわせてダブルタップの挙動をEven Hub審査要件に合わせ、本文表示ではドキュメント一覧へ戻り、ドキュメント一覧（1行モード含む）や開始表示ではOSの終了確認を表示するようにしました。表示モード切替はグラスメニュー（**To 1Line**／**To List**）へ移し、アプリ側の消灯モードはOSメニューの画面オフ項目に任せる形で廃止しました。自動／手動スクロールの切替は、従来の1行モードでの上下スクロールに加えて、全画面のグラスメニュー先頭（**To Auto Scroll**／**To Manual Scroll**、スマホ側でAuto Mode未許可の間は **Auto Scroll: Locked**）からもできるようにしました。ダッシュボードウィジェットのタップ時全画面表示も、上下マージンがそろうよう全体を少し下げ、実機スクリーンショットの実測をもとにさらに2px微調整しました。
 - **2026/12/28**: Googleログインなしで使えるアプリ内ドキュメント（新規作成・アップロード・スワイプ編集／削除・.txtダウンロード）、Googleドライブ／アプリ内の表示対象切替、スマホ一覧とグラスメニューからの並び順切替、最後にグラスで読んだテキストを表示するダッシュボードウィジェットを追加。設定・既読位置・キャッシュ・アプリ内ドキュメントをEven Hub SDK保存へ永続化し、ブラウザ保存をフォールバックとして残す形に移行。Even Hub SDKを更新。
 
 ---
